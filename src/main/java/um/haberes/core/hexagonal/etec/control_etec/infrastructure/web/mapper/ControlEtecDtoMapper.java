@@ -15,7 +15,6 @@ public class ControlEtecDtoMapper {
                 .montoFijoCargo(request.getMontoFijoCargo())
                 .horasReferenciaCargo(request.getHorasReferenciaCargo())
                 .basicoMaestroGrado(request.getBasicoMaestroGrado())
-                .codigoAdicionalDirectivo(request.getCodigoAdicionalDirectivo())
                 .porcentajePresentismo(request.getPorcentajePresentismo())
                 .porcentajeAdicionalCarrera(request.getPorcentajeAdicionalCarrera())
                 .garantia(request.getGarantia())
@@ -27,9 +26,8 @@ public class ControlEtecDtoMapper {
     public ControlEtecResponse toResponse(ControlEtec domain) {
         return new ControlEtecResponse(domain.getControlEtecId(), domain.getAnho(), domain.getMes(),
                 domain.getValorPuntoEtec(), domain.getMontoFijoCargo(), domain.getHorasReferenciaCargo(),
-                domain.getBasicoMaestroGrado(), domain.getCodigoAdicionalDirectivo(),
-                domain.getPorcentajePresentismo(), domain.getPorcentajeAdicionalCarrera(),
-                domain.getGarantia(), domain.getHorasAdicionalCargaHoraria(),
-                domain.getValorHoraAdicionalCargaHoraria());
+                domain.getBasicoMaestroGrado(), domain.getPorcentajePresentismo(),
+                domain.getPorcentajeAdicionalCarrera(), domain.getGarantia(),
+                domain.getHorasAdicionalCargaHoraria(), domain.getValorHoraAdicionalCargaHoraria());
     }
 }
