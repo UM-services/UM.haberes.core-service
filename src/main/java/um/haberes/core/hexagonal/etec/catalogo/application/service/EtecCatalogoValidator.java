@@ -49,8 +49,8 @@ public class EtecCatalogoValidator implements ApplicationRunner {
             }
             String mensaje = "Catálogo ETEC incompleto: faltan los códigos " + faltantes
                     + ". Aplicar sql/010_codigos_etec.sql, sql/016_codigo_arraigo_etec.sql y "
-                    + "sql/020_codigo_descuento_presentismo_etec.sql. El código del adicional "
-                    + "directivo se configura por período en control_etec.codigo_adicional_directivo.";
+                    + "sql/020_codigo_descuento_presentismo_etec.sql, y verificar el código 990 "
+                    + "ADICIONAL DIRECTIVO ETEC en la pantalla de Códigos.";
             if (estricto) {
                 throw new IllegalStateException(mensaje);
             }
