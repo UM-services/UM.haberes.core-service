@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**3.4.3** (2026-11-30)
+**3.5.0** (2026-11-30)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -109,6 +109,7 @@ La documentación y los diagramas se generan automáticamente en cada push a la 
 - Liquidación de haberes individual y general masiva (procesamiento asíncrono y seguimiento de progreso)
 - Gestión de designaciones y cargos docentes/no docentes
 - Procesamiento de acreditaciones
+- Generación asíncrona del archivo de acreditación bancaria con jobs persistentes, progreso, reintento y descarga del archivo
 - Generación de reportes en PDF y Excel
 - API REST documentada con OpenAPI
 - Respuestas REST con relaciones anidadas (persona, dependencia, facultad, geográfica, categoría, código y conceptos AFIP) para los clientes que antes resolvían esos datos con consultas adicionales
@@ -171,6 +172,16 @@ arranque si el catálogo no tiene los siete códigos ETEC (`984` a `990`). El c�
 ADICIONAL DIRECTIVO ETEC` se administra en la pantalla de Códigos. Con `false` el faltante se
 registra como error en el log con los scripts `sql/` que hay que aplicar.
 
+El job de archivo de acreditación se configura con `haberes.acreditacion-archivo.job.*`
+(`HABERES_ACREDITACION_ARCHIVO_JOB_*`): `delay-ms` (default `5000`) es la espera entre
+despachos, `stale-minutes` (`15`) el heartbeat a partir del cual un job `EN_PROCESO` se
+considera vencido, `recovery-delay-ms` (`300000`) la espera entre recuperaciones,
+`reset-on-startup` (`true`) marca como `ERROR` los `EN_PROCESO` al arrancar (desactivar en
+multi-instancia), `retencion-contenido-dias` (`30`) y `retencion-job-dias` (`365`) la
+retención de la purga diaria, y `progreso-cada-legajos` (`25`) cada cuántos legajos se
+persiste el avance. La orden de pago usa `haberes.orden-pago.prefijo`
+(`HABERES_ORDEN_PAGO_PREFIJO`, default `15`) cuando no hay `acreditacion_pago.punto_venta_pago`.
+
 
 ## Auditoría de operaciones
 
@@ -198,7 +209,7 @@ registra como error en el log con los scripts `sql/` que hay que aplicar.
 | `HABERES_AUDIT_REQUEST_EVENTS` | `true` | Emitir un evento por operación |
 | `HABERES_AUDIT_CHANGE_EVENTS` | `true` | Emitir un evento por cambio de entidad |
 | `HABERES_AUDIT_MASK_FIELDS` | `password,cbu,cuenta,documento` | Campos que se enmascaran |
-| `HABERES_AUDIT_EXCLUDED_ENTITIES` | `BuildEntity,ConversionLogEntity,LiquidacionGeneralProcesoEntity,LiquidacionGeneralDetalleEntity` | Entidades no auditadas |
+| `HABERES_AUDIT_EXCLUDED_ENTITIES` | `BuildEntity,ConversionLogEntity,LiquidacionGeneralProcesoEntity,LiquidacionGeneralDetalleEntity,ArchivoAcreditacionJobEntity,ArchivoAcreditacionContenidoEntity` | Entidades no auditadas |
 | `HABERES_AUDIT_MAX_ATTEMPTS` | `10` | Intentos antes de marcar `FAILED` |
 | `HABERES_AUDIT_BATCH_SIZE` | `200` | Eventos por lote del sender |
 | `HABERES_AUDIT_SENDER_DELAY_MS` | `2000` | Espera entre corridas del sender |
@@ -356,17 +367,32 @@ la liquidación sigue existiendo, el legajo queda `FALLIDO` con motivo `ERROR`. 
 - `GET /api/haberes/core/makeLiquidacion/generateSIJP/{anho}/{mes}` - Alias legado de la variante normal; escribe `sijp-<anho>-<mes>.txt` en `path.files`
 
 ### Acreditación bancaria (archivo Santander y Otros Bancos)
-- `POST /api/haberes/core/acreditacion/archivo/santander` - Generar el archivo de acreditación Santander (masivo o individual según el body)
-- `POST /api/haberes/core/acreditacion/archivo/otrosbancos` - Generar el archivo de acreditación del resto de los bancos (acuerdo `02`, o `03`/forma de pago `57` con `cci`)
+- `POST /api/haberes/core/acreditacion/archivo/jobs/{banco}` - Crear el job de generación masiva (`banco`: `santander` u `otrosbancos`) con body `{anho, mes, fechaPago, numEnvio, salida, dependenciaId, codigoId, cci}`. Responde `202` con el `jobId`, o `409` con el job activo y `X-Job-Motivo: JOB_EN_CURSO` si ya hay uno `PENDIENTE`/`EN_PROCESO` para el período y banco
+- `GET /api/haberes/core/acreditacion/archivo/jobs/{jobId}` - Estado del job (`estado`, `etapa`, `totalLegajos`, `procesados`, `progreso`, `cantidad`, `total`, `nombreArchivo`, `hashSha256`, `mensaje` y `contenidoDisponible`)
+- `GET /api/haberes/core/acreditacion/archivo/jobs/periodo/{anho}/{mes}/{banco}` - Últimos 20 jobs del período y banco
+- `GET /api/haberes/core/acreditacion/archivo/jobs/{jobId}/rechazos` - Rechazos acumulados del job
+- `GET /api/haberes/core/acreditacion/archivo/jobs/{jobId}/contenido` - Descarga el archivo generado como adjunto (`410` si el contenido ya fue purgado)
+- `POST /api/haberes/core/acreditacion/archivo/jobs/{jobId}/reintentar` - Vuelve a `PENDIENTE` un job `ERROR` (o `EN_PROCESO` vencido)
+- `POST /api/haberes/core/acreditacion/archivo/jobs/{jobId}/cancelar` - Cancela un job `PENDIENTE`
+- `POST /api/haberes/core/acreditacion/archivo/santander` - Generar el archivo Santander en modo individual (`individual: true` y `legajos`)
+- `POST /api/haberes/core/acreditacion/archivo/otrosbancos` - Generar el archivo del resto de los bancos en modo individual (acuerdo `02`, o `03`/forma de pago `57` con `cci`)
+- `GET /api/haberes/core/acreditacion/orden-pago/{anho}/{mes}/{fechaPago}` - Estado de los últimos archivos completos por banco y de la orden de pago del período
+- `POST /api/haberes/core/acreditacion/orden-pago` - Generar la orden de pago con los totales de los archivos completos (`{anho, mes, fechaPago, forzarParcial}`); sin `forzarParcial` exige los dos bancos y responde `422` si falta alguno
 - `POST /api/haberes/core/legajobanco/preparar/{anho}/{mes}` - Preparar las acreditaciones del período completo
 - `POST /api/haberes/core/legajobanco/preparar/codigo/{anho}/{mes}/{codigoId}` - Preparar sólo los legajos con novedades del código
 - `POST /api/haberes/core/legajobanco/preparar/{legajoId}/{anho}/{mes}` - Preparar un legajo y devolver sus filas
 
-El body común es `{anho, mes, fechaPago, numEnvio, salida, dependenciaId, codigoId, cci, individual, legajos}`;
-en el modo individual, `legajos` lleva `{legajoId, cbu, acreditado}`. La respuesta devuelve el archivo en
-Base64 (líneas de 650 caracteres, CRLF y windows-1252), la cantidad, el total, los rechazos y si el período
-quedó acreditado; responde `422` si ningún legajo pudo acreditarse. El masivo marca la acreditación del
-período y genera la orden de pago.
+El body del modo individual es `{anho, mes, fechaPago, numEnvio, salida, dependenciaId, codigoId, cci, individual, legajos}`;
+`legajos` lleva `{legajoId, cbu, acreditado}`. La respuesta devuelve el archivo en Base64 (líneas de
+650 caracteres, CRLF y windows-1252), la cantidad, el total, los rechazos y si el período quedó
+acreditado; responde `422` si ningún legajo pudo acreditarse. Los endpoints `/acreditacion/archivo/santander`
+y `/otrosbancos` sólo aceptan `individual: true`: la generación masiva responde `400` y se hace por el job.
+
+El masivo es asíncrono: el job marca la acreditación del período, guarda el archivo con su hash en
+`acreditacion_archivo_contenido` y expone el avance y los rechazos. La orden de pago es un proceso
+separado que toma los últimos archivos completos por banco y los totales de `acreditacion_pago`.
+Aplicar `sql/033_acreditacion_archivo_job.sql` antes de desplegar (`ddl-auto: none`). Mientras el
+período tenga un job activo, `DELETE /legajobanco/periodo/{anho}/{mes}` responde `409`.
 
 En la planilla contable, `acreditacion.orden_contable` puede quedar en `NULL` mientras el asiento no se
 generó: `NULL` significa "todavía sin asiento" y `0` es el valor heredado. Aplicar
