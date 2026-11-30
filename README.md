@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**3.4.2** (2026-11-29)
+**3.4.3** (2026-11-30)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -343,6 +343,13 @@ Los tres procesos masivos responden `202` con `procesoId`, `409 PROCESO_EN_CURSO
 `SIN_CONTROL` (salvo en eliminar) o `SIN_LIQUIDABLES` cuando no se inician. El avance se persiste en
 `liquidacion_general_proceso`/`liquidacion_general_detalle` (aplicar
 `sql/019_liquidacion_general_proceso.sql` antes de usarlos).
+
+En `LIQUIDAR`, el legajo omitido por un motivo de negocio (`PERSONA_INEXISTENTE`,
+`PERSONA_NO_LIQUIDABLE`, `SIN_LIQUIDACION_ANTERIOR` o `PERIODO_NO_LIQUIDABLE`) elimina su
+liquidación previa del período cuando no está bloqueada, e informa el neto eliminado en el
+detalle. Si la liquidación previa está bloqueada se conserva y se informa; si el borrado falla o
+la liquidación sigue existiendo, el legajo queda `FALLIDO` con motivo `ERROR`. Las omisiones
+`BLOQUEADA`, `SIN_CONTROL`, `SIN_LIQUIDACION`, `NO_LIQUIDABLE` y `ERROR` no borran nada.
 
 ### Seguridad social (SIJP)
 - `GET /api/haberes/core/sijp/{anho}/{mes}/{variante}` - Genera el archivo SIJP del período (`variante`: `normal` o `etec`). Devuelve el `.txt` en Base64 (registros de 499 caracteres, CRLF y windows-1252), la cantidad de registros y las listas `omitidos`/`advertencias` (vacías: hoy la generación bloquea en lugar de omitir); responde `400` si la variante no es `normal`/`etec`, `404` si el período no tiene control y `422` si no hay legajos liquidados o alguno no tiene persona/CUIL de 11 dígitos
