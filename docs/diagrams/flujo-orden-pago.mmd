@@ -4,6 +4,9 @@ title: "Generación de Orden de Pago del Período"
 sequenceDiagram
     autonumber
     actor Usuario
+    participant AcredCtrl as OrdenPagoAcreditacionController
+    participant AcredSvc as OrdenPagoAcreditacionService
+    participant JobRepo as ArchivoAcreditacionJobRepository
     participant Ctrl as OrdenPagoController
     participant Svc as OrdenPagoService (facade)
     participant EjeSvc as EjercicioService
@@ -11,10 +14,25 @@ sequenceDiagram
     participant ProvSvc as ProveedorMovimientoService (externo)
     participant ProvCli as ProveedorMovimientoClient (OpenFeign)
 
-    Usuario->>Ctrl: POST /ordenPago/generate (OrdenPagoRequest con anho, mes, fechaPago y totales)
-    Ctrl->>Svc: generateOrdenPago(ordenPagoRequest)
-    alt el pedido es individual (corta el flujo sin generar la orden)
-        Svc-->>Ctrl: true sin generar la orden
+    alt estado desde el slice de acreditación
+        Usuario->>AcredCtrl: GET /acreditacion/orden-pago/anho/mes/fechaPago
+        AcredCtrl->>AcredSvc: estado(anho, mes, fechaPago)
+        AcredSvc->>JobRepo: findUltimoCompletadoCompleto por banco
+        AcredSvc->>AcrSvc: findByUnique(anho, mes, fechaPago)
+        AcredSvc-->>AcredCtrl: resumen por banco y orden existente
+    else generación desde el slice de acreditación
+        Usuario->>AcredCtrl: POST /acreditacion/orden-pago
+        AcredCtrl->>AcredSvc: generar(anho, mes, fechaPago, forzarParcial)
+        AcredSvc->>JobRepo: últimos archivos completos por banco
+        AcredSvc->>AcredSvc: exigir ambos bancos salvo forzarParcial
+        AcredSvc->>AcredSvc: resolver prefijo desde puntoVentaPago o haberes.orden-pago.prefijo
+        AcredSvc->>Svc: generateOrdenPago con totales y prefijo
+    else endpoint legacy
+        Usuario->>Ctrl: POST /ordenPago/generate
+        Ctrl->>Svc: generateOrdenPago(ordenPagoRequest)
+    end
+    opt el pedido es individual
+        Note over Svc: corta el flujo sin generar la orden
     end
     Svc->>EjeSvc: findByFecha(fechaPago)
     EjeSvc-->>Svc: EjercicioDto del ejercicio vigente
@@ -24,8 +42,9 @@ sequenceDiagram
         Svc->>ProvSvc: findByOrdenPago(puntoVentaPago, numeroComprobantePago)
         ProvSvc-->>Svc: ProveedorMovimientoDto existente (se reutiliza)
     else sin acreditación o sin comprobante
-        Svc->>ProvSvc: findLastOrdenPago(ejercicioId)
-        ProvSvc-->>Svc: último comprobante del ejercicio
+        Svc->>ProvSvc: findLastOrdenPago(prefijo)
+        Note over Svc: prefijo del request, y si es null se usa ejercicioId (legacy)
+        ProvSvc-->>Svc: último comprobante del prefijo
         Svc->>Svc: construir ProveedorMovimientoDto con el siguiente número, comprobante 6 y concepto "Sueldos mes MM/AAAA"
         Svc->>ProvSvc: add(proveedorMovimiento)
         ProvSvc->>ProvCli: alta del movimiento de proveedor
@@ -33,5 +52,4 @@ sequenceDiagram
     end
     Svc->>Svc: tomar los totales del banco sólo si son mayores a cero
     Svc->>AcrSvc: add o update de acreditacion_pago (totales por banco)
-    Svc-->>Ctrl: true
-    Ctrl-->>Usuario: 200 OK
+    Note over AcredCtrl, Ctrl: 200 OK con el estado de la orden

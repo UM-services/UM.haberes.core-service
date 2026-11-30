@@ -113,10 +113,21 @@ haberes:
     cleanup-delay-ms: ${HABERES_AUDIT_CLEANUP_DELAY_MS:3600000}
     cleanup-initial-delay-ms: ${HABERES_AUDIT_CLEANUP_INITIAL_DELAY_MS:60000}
     mask-fields: ${HABERES_AUDIT_MASK_FIELDS:password,cbu,cuenta,documento}
-    excluded-entities: ${HABERES_AUDIT_EXCLUDED_ENTITIES:BuildEntity,ConversionLogEntity,LiquidacionGeneralProcesoEntity,LiquidacionGeneralDetalleEntity}
+    excluded-entities: ${HABERES_AUDIT_EXCLUDED_ENTITIES:BuildEntity,ConversionLogEntity,LiquidacionGeneralProcesoEntity,LiquidacionGeneralDetalleEntity,ArchivoAcreditacionJobEntity,ArchivoAcreditacionContenidoEntity}
     # RESUMEN de operaciones masivas (item/item_version). false = auditar fila por fila.
     bulk-enabled: ${HABERES_AUDIT_BULK_ENABLED:true}
     summary-entities: ${HABERES_AUDIT_SUMMARY_ENTITIES:ItemEntity,ItemVersionEntity,CargoLiquidacionEntity,CargoLiquidacionVersionEntity}
+  acreditacion-archivo:
+    job:
+      delay-ms: ${HABERES_ACREDITACION_ARCHIVO_JOB_DELAY_MS:5000}
+      stale-minutes: ${HABERES_ACREDITACION_ARCHIVO_JOB_STALE_MINUTES:15}
+      recovery-delay-ms: ${HABERES_ACREDITACION_ARCHIVO_JOB_RECOVERY_DELAY_MS:300000}
+      reset-on-startup: ${HABERES_ACREDITACION_ARCHIVO_JOB_RESET_ON_STARTUP:true}
+      retencion-contenido-dias: ${HABERES_ACREDITACION_ARCHIVO_JOB_RETENCION_CONTENIDO_DIAS:30}
+      retencion-job-dias: ${HABERES_ACREDITACION_ARCHIVO_JOB_RETENCION_JOB_DIAS:365}
+      progreso-cada-legajos: ${HABERES_ACREDITACION_ARCHIVO_JOB_PROGRESO_CADA_LEGAJOS:25}
+  orden-pago:
+    prefijo: ${HABERES_ORDEN_PAGO_PREFIJO:15}
 
 management:
   endpoints:

@@ -64,7 +64,8 @@ public class AuditProperties {
     private List<String> maskFields = new ArrayList<>(List.of("password", "cbu", "cuenta", "documento"));
 
     private Set<String> excludedEntities = new HashSet<>(Set.of("BuildEntity", "ConversionLogEntity",
-            "LiquidacionGeneralProcesoEntity", "LiquidacionGeneralDetalleEntity"));
+            "LiquidacionGeneralProcesoEntity", "LiquidacionGeneralDetalleEntity",
+            "ArchivoAcreditacionJobEntity", "ArchivoAcreditacionContenidoEntity"));
 
     /**
      * Kill switch del resumen masivo: con {@code false} los scopes son inertes y todo se

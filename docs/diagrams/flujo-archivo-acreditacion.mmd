@@ -1,52 +1,69 @@
 ---
-title: "Acreditación: Generación del Archivo Bancario"
+title: "Acreditación: Generación Asíncrona del Archivo Bancario"
 ---
 sequenceDiagram
     autonumber
     actor Usuario
     participant Ctrl as ArchivoAcreditacionController
-    participant Svc as ArchivoAcreditacionService
+    participant JobCtrl as ArchivoAcreditacionJobController
+    participant JobSvc as ArchivoAcreditacionJobService
+    participant Worker as ArchivoAcreditacionJobWorker
+    participant Runner as ArchivoAcreditacionJobRunner
+    participant Progreso as ArchivoAcreditacionJobProgressReporter
     participant Gen as GenerarArchivoAcreditacionUseCase
     participant Prep as PrepararAcreditacionesUseCase
+    participant Repo as ArchivoAcreditacionJobRepository
     participant BancoSvc as LegajoBancoService
     participant ExcSvc as ExcluidoService
-    participant LiqSvc as LiquidacionService
     participant AcrSvc as AcreditacionService
-    participant PagoSvc as OrdenPagoService (facade)
     participant Layout as SantanderLayout
 
-    Usuario->>Ctrl: POST /acreditacion/archivo/santander (ArchivoAcreditacionRequest)
-    Ctrl->>Svc: generarSantander(filtro)
-    Svc->>Gen: generarSantander(filtro)
-
-    alt masivo (individual = false)
-        Gen->>Prep: prepararPeriodo o prepararPorCodigo
-        Prep->>BancoSvc: copiar los CBU del último período si el legajo no tiene filas
-        Prep->>Prep: repartir el neto del ítem 99 (fijo topado al resto, porcentaje y saldo a resto = 1)
-        Gen->>BancoSvc: findAllSantander o findAllSantanderConCodigo
-    else individual
-        Gen->>BancoSvc: findByUnique(legajoId, anho, mes, cbu) por legajo informado
-    end
-
-    BancoSvc-->>Gen: filas de legajo_banco con CBU, persona y neto a acreditar
-    Gen->>ExcSvc: findAllByPeriodo(anho, mes) sólo en el masivo
-
-    loop cada fila del banco
-        Gen->>Gen: evaluar motivos de rechazo (CBU, CUIL, importe, banco y excluido)
-        alt sin motivos
-            Gen->>Layout: detalle(...)
-            Gen->>LiqSvc: acreditar la liquidación del legajo
-        else con motivos
-            Gen->>Gen: acumular en la grilla de rechazos
+    alt modo individual
+        Usuario->>Ctrl: POST /acreditacion/archivo/santander o /otrosbancos
+        Ctrl->>Ctrl: exigir individual = true
+        Ctrl->>Gen: generarSantander o generarOtrosBancos con el filtro
+        Gen->>BancoSvc: findByUnique por cada legajo informado
+        Gen->>Layout: detalle, header y trailer
+        Gen-->>Ctrl: ArchivoAcreditacion en Base64
+        Ctrl-->>Usuario: 200 OK o 422 si ningún legajo pudo acreditarse
+    else modo masivo
+        Usuario->>JobCtrl: POST /acreditacion/archivo/jobs/banco
+        JobCtrl->>JobSvc: crear con banco, filtro y usuario
+        JobSvc->>Repo: findActivo por período y banco
+        alt ya hay un job PENDIENTE o EN_PROCESO
+            JobSvc-->>JobCtrl: no iniciado con motivo JOB_EN_CURSO
+            JobCtrl-->>Usuario: 409 con el job activo y X-Job-Motivo
+        else sin job activo
+            JobSvc->>Repo: save job PENDIENTE con etapa ENCOLADO
+            JobCtrl-->>Usuario: 202 con jobId
         end
-    end
-
-    Gen->>Layout: header, trailer y serializar (650 caracteres, CRLF, windows-1252)
-
-    opt masivo con al menos un legajo aceptado
+        loop cada delay-ms
+            Worker->>JobSvc: reclamarSiguiente
+            JobSvc->>Repo: claimNextPending y save EN_PROCESO con heartbeat
+        end
+        Worker->>Runner: procesar jobId en un único hilo
+        Runner->>Gen: generar con el filtro y el reporter de progreso
+        Gen->>Progreso: etapa PREPARANDO
+        Gen->>Prep: prepararPeriodo o prepararPorCodigo
+        Prep->>BancoSvc: copiar los CBU y repartir el neto del ítem 99
+        Prep->>Progreso: iniciar total y avanzar procesados
+        Progreso->>Repo: save total, procesados y heartbeat en REQUIRES_NEW
+        Gen->>Progreso: etapa GENERANDO
+        Gen->>ExcSvc: findAllByPeriodo en el masivo
+        loop cada fila del banco
+            Gen->>Gen: evaluar motivos de rechazo
+            alt sin motivos
+                Gen->>Layout: detalle y acreditar la liquidación
+            else con motivos
+                Gen->>Gen: acumular rechazo
+            end
+        end
         Gen->>AcrSvc: marcar el período como acreditado
-        Gen->>PagoSvc: generateOrdenPago(total del banco)
+        Gen->>Layout: header, trailer y serializar 650 caracteres
+        Runner->>JobSvc: completar con hash, totales y rechazos
+        JobSvc->>Repo: save COMPLETADO y saveContenido LONGBLOB
+        Usuario->>JobCtrl: GET /acreditacion/archivo/jobs/jobId
+        JobCtrl-->>Usuario: estado, etapa, progreso y contenidoDisponible
+        Usuario->>JobCtrl: GET /acreditacion/archivo/jobs/jobId/contenido
+        JobCtrl-->>Usuario: archivo como adjunto
     end
-
-    Gen-->>Ctrl: ArchivoAcreditacion (Base64, cantidad, total, rechazos)
-    Ctrl-->>Usuario: 200 OK o 422 si ningún legajo pudo acreditarse

@@ -37,7 +37,6 @@ import um.haberes.core.model.ExcluidoEntity;
 import um.haberes.core.model.LegajoBancoEntity;
 import um.haberes.core.service.ExcluidoService;
 import um.haberes.core.service.LegajoBancoService;
-import um.haberes.core.service.facade.OrdenPagoService;
 
 @ExtendWith(MockitoExtension.class)
 class GenerarArchivoAcreditacionUseCaseImplTest {
@@ -60,9 +59,6 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
 
     @Mock
     private AcreditacionService acreditacionService;
-
-    @Mock
-    private OrdenPagoService ordenPagoService;
 
     @Mock
     private PrepararAcreditacionesUseCase prepararAcreditacionesUseCase;
@@ -123,7 +119,7 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
 
         verify(liquidacionService).acreditado(any(Liquidacion.class), eq(FECHA_UTC));
         verify(acreditacionService).update(any(Acreditacion.class), eq(5L));
-        verify(ordenPagoService).generateOrdenPago(any());
+        assertThat(archivo.getAdvertencias()).isNotEmpty();
     }
 
     @Test
@@ -156,7 +152,6 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
                 .hasMessageContaining("Ningún legajo");
 
         verify(acreditacionService, never()).update(any(Acreditacion.class), any(Long.class));
-        verify(ordenPagoService, never()).generateOrdenPago(any());
     }
 
     @Test

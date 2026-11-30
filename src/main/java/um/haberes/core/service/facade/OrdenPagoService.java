@@ -57,7 +57,7 @@ public class OrdenPagoService {
             long numeroComprobante = 1L;
             try {
                 ProveedorMovimientoDto ultimo = proveedorMovimientoService
-                        .findLastOrdenPago(ejercicioDto.getEjercicioId());
+                        .findLastOrdenPago(prefijoOrden(ordenPagoRequest, ejercicioDto));
                 if (ultimo != null) {
                     numeroComprobante = ultimo.getNumeroComprobante() + 1;
                 }
@@ -113,5 +113,12 @@ public class OrdenPagoService {
 
     private static boolean positivo(BigDecimal valor) {
         return valor != null && valor.compareTo(BigDecimal.ZERO) > 0;
+    }
+
+    private static Integer prefijoOrden(OrdenPagoRequest request, EjercicioDto ejercicio) {
+        if (request.getPrefijo() != null) {
+            return request.getPrefijo();
+        }
+        return ejercicio.getEjercicioId();
     }
 }
