@@ -31,4 +31,10 @@ public class OrdenPagoRequest {
     private BigDecimal totalOtrosBancos = null;
 
     private boolean individual = false;
+
+    /**
+     * Prefijo de la orden de pago. Si es null se conserva el comportamiento legacy (se usa el
+     * id del ejercicio como prefijo), que sólo coincide por casualidad en 2026.
+     */
+    private Integer prefijo = null;
 }

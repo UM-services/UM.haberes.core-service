@@ -28,14 +28,24 @@ public class ArchivoAcreditacionController {
     @PostMapping("/santander")
     public ResponseEntity<ArchivoAcreditacionResponse> generarSantander(
             @Valid @RequestBody ArchivoAcreditacionRequest request) {
+        validarIndividual(request, "santander");
         return generar(() -> archivoAcreditacionService.generarSantander(archivoAcreditacionDtoMapper.toDomain(request)));
     }
 
     @PostMapping("/otrosbancos")
     public ResponseEntity<ArchivoAcreditacionResponse> generarOtrosBancos(
             @Valid @RequestBody ArchivoAcreditacionRequest request) {
+        validarIndividual(request, "otrosbancos");
         return generar(
                 () -> archivoAcreditacionService.generarOtrosBancos(archivoAcreditacionDtoMapper.toDomain(request)));
+    }
+
+    private void validarIndividual(ArchivoAcreditacionRequest request, String banco) {
+        if (!Boolean.TRUE.equals(request.getIndividual())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La generación masiva es asíncrona: use POST /api/haberes/core/acreditacion/archivo/jobs/"
+                            + banco);
+        }
     }
 
     private ResponseEntity<ArchivoAcreditacionResponse> generar(java.util.function.Supplier<ArchivoAcreditacion> accion) {

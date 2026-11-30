@@ -21,7 +21,9 @@ import um.haberes.core.hexagonal.liquidaciones.acreditacion.domain.model.Acredit
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.exception.ArchivoAcreditacionException;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacionFiltro;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.EtapaArchivoAcreditacionJob;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.LegajoAcreditar;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ProgresoArchivoAcreditacionJob;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.RechazoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.layout.SantanderLayout;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.in.GenerarArchivoAcreditacionUseCase;
@@ -32,10 +34,8 @@ import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persis
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.model.LegajoBancoEntity;
 import um.haberes.core.model.ExcluidoEntity;
-import um.haberes.core.model.internal.OrdenPagoRequest;
 import um.haberes.core.service.ExcluidoService;
 import um.haberes.core.service.LegajoBancoService;
-import um.haberes.core.service.facade.OrdenPagoService;
 
 /**
  * Réplica de {@code generateFileSantanderAll}/{@code generateFileOtrosBancosAll} y de las
@@ -62,7 +62,6 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
     private final LiquidacionService liquidacionService;
     private final LiquidacionMapper liquidacionMapper;
     private final AcreditacionService acreditacionService;
-    private final OrdenPagoService ordenPagoService;
     private final PrepararAcreditacionesUseCase prepararAcreditacionesUseCase;
 
     private enum Banco {
@@ -72,16 +71,31 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
     @Override
     @Transactional
     public ArchivoAcreditacion generarSantander(ArchivoAcreditacionFiltro filtro) {
-        return generar(filtro, Banco.SANTANDER);
+        return generarSantander(filtro, ProgresoArchivoAcreditacionJob.ninguno());
+    }
+
+    @Override
+    @Transactional
+    public ArchivoAcreditacion generarSantander(ArchivoAcreditacionFiltro filtro,
+            ProgresoArchivoAcreditacionJob progreso) {
+        return generar(filtro, Banco.SANTANDER, progreso);
     }
 
     @Override
     @Transactional
     public ArchivoAcreditacion generarOtrosBancos(ArchivoAcreditacionFiltro filtro) {
-        return generar(filtro, Banco.OTROS_BANCOS);
+        return generarOtrosBancos(filtro, ProgresoArchivoAcreditacionJob.ninguno());
     }
 
-    private ArchivoAcreditacion generar(ArchivoAcreditacionFiltro filtro, Banco banco) {
+    @Override
+    @Transactional
+    public ArchivoAcreditacion generarOtrosBancos(ArchivoAcreditacionFiltro filtro,
+            ProgresoArchivoAcreditacionJob progreso) {
+        return generar(filtro, Banco.OTROS_BANCOS, progreso);
+    }
+
+    private ArchivoAcreditacion generar(ArchivoAcreditacionFiltro filtro, Banco banco,
+            ProgresoArchivoAcreditacionJob progreso) {
         validar(filtro);
         Integer anho = filtro.getAnho();
         Integer mes = filtro.getMes();
@@ -104,7 +118,9 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
         if (individual) {
             candidatos = candidatosIndividuales(filtro);
         } else {
-            prepararPeriodo(filtro);
+            progreso.etapa(EtapaArchivoAcreditacionJob.PREPARANDO);
+            prepararPeriodo(filtro, progreso);
+            progreso.etapa(EtapaArchivoAcreditacionJob.GENERANDO);
             candidatos = candidatosMasivo(filtro, banco);
         }
         if (candidatos.isEmpty()) {
@@ -160,7 +176,6 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
         if (!individual) {
             marcarPeriodo(anho, mes);
             periodoAcreditado = true;
-            generarOrdenPago(filtro, banco, total);
         }
 
         return ArchivoAcreditacion.builder()
@@ -170,6 +185,8 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
                 .total(total)
                 .periodoAcreditado(periodoAcreditado)
                 .rechazos(rechazos)
+                .advertencias(individual ? List.of()
+                        : List.of("La orden de pago se genera en el proceso separado."))
                 .build();
     }
 
@@ -221,12 +238,12 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
         return motivos;
     }
 
-    private void prepararPeriodo(ArchivoAcreditacionFiltro filtro) {
+    private void prepararPeriodo(ArchivoAcreditacionFiltro filtro, ProgresoArchivoAcreditacionJob progreso) {
         Integer codigoId = filtro.getCodigoId() == null ? 0 : filtro.getCodigoId();
         if (codigoId > 0) {
-            prepararAcreditacionesUseCase.prepararPorCodigo(filtro.getAnho(), filtro.getMes(), codigoId);
+            prepararAcreditacionesUseCase.prepararPorCodigo(filtro.getAnho(), filtro.getMes(), codigoId, progreso);
         } else {
-            prepararAcreditacionesUseCase.prepararPeriodo(filtro.getAnho(), filtro.getMes());
+            prepararAcreditacionesUseCase.prepararPeriodo(filtro.getAnho(), filtro.getMes(), progreso);
         }
     }
 
@@ -299,17 +316,6 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
                     .contribucionesPatronales(BigDecimal.ZERO)
                     .build());
         }
-    }
-
-    private void generarOrdenPago(ArchivoAcreditacionFiltro filtro, Banco banco, BigDecimal total) {
-        OrdenPagoRequest request = new OrdenPagoRequest();
-        request.setAnho(filtro.getAnho());
-        request.setMes(filtro.getMes());
-        request.setFechaPago(filtro.getFechaPago().atStartOfDay().atOffset(ZoneOffset.UTC));
-        request.setTotalSantander(banco == Banco.SANTANDER ? total : BigDecimal.ZERO);
-        request.setTotalOtrosBancos(banco == Banco.OTROS_BANCOS ? total : BigDecimal.ZERO);
-        request.setIndividual(false);
-        ordenPagoService.generateOrdenPago(request);
     }
 
     private static String nombreArchivo(Banco banco, boolean individual, Integer anho, Integer mes, boolean cci) {

@@ -12,6 +12,7 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import um.haberes.core.exception.LegajoBancoException;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.service.ArchivoAcreditacionJobService;
 import um.haberes.core.model.LegajoBancoEntity;
 import um.haberes.core.service.LegajoBancoService;
 
@@ -33,6 +34,9 @@ class LegajoBancoControllerTest {
 
     @Mock
     private LegajoBancoService service;
+
+    @Mock
+    private ArchivoAcreditacionJobService archivoAcreditacionJobService;
 
     @InjectMocks
     private LegajoBancoController controller;
@@ -275,8 +279,18 @@ class LegajoBancoControllerTest {
 
     @Test
     void deleteAllByPeriodo_returnsNoContent() throws Exception {
+        when(archivoAcreditacionJobService.existeActivo(2024, 6)).thenReturn(false);
+
         mockMvc.perform(delete("/api/haberes/core/legajobanco/periodo/{anho}/{mes}", 2024, 6))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteAllByPeriodo_conJobActivo_returnsConflict() throws Exception {
+        when(archivoAcreditacionJobService.existeActivo(2024, 6)).thenReturn(true);
+
+        mockMvc.perform(delete("/api/haberes/core/legajobanco/periodo/{anho}/{mes}", 2024, 6))
+                .andExpect(status().isConflict());
     }
 
     @Test
