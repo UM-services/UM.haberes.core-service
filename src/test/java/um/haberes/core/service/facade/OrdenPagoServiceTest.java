@@ -50,7 +50,7 @@ class OrdenPagoServiceTest {
 
     @BeforeEach
     void setUp() {
-        request = new OrdenPagoRequest(2026, 11, FECHA, new BigDecimal("1000.00"), BigDecimal.ZERO, false);
+        request = new OrdenPagoRequest(2026, 11, FECHA, new BigDecimal("1000.00"), BigDecimal.ZERO, false, null);
     }
 
     @Test

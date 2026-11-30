@@ -16,6 +16,7 @@ import um.haberes.core.exception.LegajoBancoException;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.exception.ArchivoAcreditacionException;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.FilaAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.PreparacionAcreditacion;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ProgresoArchivoAcreditacionJob;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.in.PrepararAcreditacionesUseCase;
 import um.haberes.core.hexagonal.liquidaciones.item.application.exception.ItemException;
 import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
@@ -47,11 +48,23 @@ public class PrepararAcreditacionesUseCaseImpl implements PrepararAcreditaciones
     @Override
     @Transactional
     public PreparacionAcreditacion prepararPeriodo(Integer anho, Integer mes) {
+        return prepararPeriodo(anho, mes, ProgresoArchivoAcreditacionJob.ninguno());
+    }
+
+    @Override
+    @Transactional
+    public PreparacionAcreditacion prepararPeriodo(Integer anho, Integer mes,
+            ProgresoArchivoAcreditacionJob progreso) {
         validarPeriodo(anho, mes);
         PreparacionAcreditacion resultado = base(anho, mes);
-        for (Liquidacion liquidacion : liquidacionService.getLiquidacionesByPeriodo(anho, mes)) {
+        List<Liquidacion> liquidaciones = liquidacionService.getLiquidacionesByPeriodo(anho, mes);
+        progreso.iniciar(liquidaciones.size());
+        int procesados = 0;
+        for (Liquidacion liquidacion : liquidaciones) {
             prepararLegajo(liquidacion.getLegajoId(), anho, mes, importeItem(liquidacion.getLegajoId(), anho, mes),
                     resultado);
+            procesados++;
+            progreso.avanzar(procesados, liquidaciones.size());
         }
         return resultado;
     }
@@ -59,6 +72,13 @@ public class PrepararAcreditacionesUseCaseImpl implements PrepararAcreditaciones
     @Override
     @Transactional
     public PreparacionAcreditacion prepararPorCodigo(Integer anho, Integer mes, Integer codigoId) {
+        return prepararPorCodigo(anho, mes, codigoId, ProgresoArchivoAcreditacionJob.ninguno());
+    }
+
+    @Override
+    @Transactional
+    public PreparacionAcreditacion prepararPorCodigo(Integer anho, Integer mes, Integer codigoId,
+            ProgresoArchivoAcreditacionJob progreso) {
         validarPeriodo(anho, mes);
         if (codigoId == null || codigoId <= 0) {
             throw new IllegalArgumentException("Debe indicar el código de novedades");
@@ -73,8 +93,12 @@ public class PrepararAcreditacionesUseCaseImpl implements PrepararAcreditaciones
             importes.put(novedad.getLegajoId(),
                     novedad.getImporte() == null ? BigDecimal.ZERO : novedad.getImporte().abs());
         }
+        progreso.iniciar(importes.size());
+        int procesados = 0;
         for (Map.Entry<Long, BigDecimal> entrada : importes.entrySet()) {
             prepararLegajo(entrada.getKey(), anho, mes, entrada.getValue(), resultado);
+            procesados++;
+            progreso.avanzar(procesados, importes.size());
         }
         return resultado;
     }

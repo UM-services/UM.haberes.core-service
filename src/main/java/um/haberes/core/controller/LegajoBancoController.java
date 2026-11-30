@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import um.haberes.core.exception.LegajoBancoException;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.service.ArchivoAcreditacionJobService;
 import um.haberes.core.model.LegajoBancoEntity;
 import um.haberes.core.service.LegajoBancoService;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 public class LegajoBancoController {
 
 	private final LegajoBancoService service;
+	private final ArchivoAcreditacionJobService archivoAcreditacionJobService;
 
 	@GetMapping("/{legajoBancoId}")
 	public ResponseEntity<LegajoBancoEntity> findByLegajoBancoId(@PathVariable Long legajoBancoId) {
@@ -149,6 +151,10 @@ public class LegajoBancoController {
 
 	@DeleteMapping("/periodo/{anho}/{mes}")
 	public ResponseEntity<Void> deleteAllByPeriodo(@PathVariable Integer anho, @PathVariable Integer mes) {
+		if (archivoAcreditacionJobService.existeActivo(anho, mes)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					"Hay un job de archivo de acreditación activo para el período; espere a que termine.");
+		}
 		service.deleteAllByPeriodo(anho, mes);
         return ResponseEntity.noContent().build();
 	}

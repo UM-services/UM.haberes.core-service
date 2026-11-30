@@ -211,6 +211,12 @@ permisos:
     descripcion: "Gestionar legajos excluidos de acreditación"
     activo: true
 
+  - aplicacion: HABERES
+    clave: movimientos.orden_pago.generar
+    modulo: movimientos
+    descripcion: "Generar la orden de pago de la acreditación"
+    activo: true
+
   # --- Consultas y reportes ---
   - aplicacion: HABERES
     clave: consultas.bonos_dependencia.ver
