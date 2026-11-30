@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -92,11 +93,134 @@ class ProcesoGeneralRunnerTest {
         runner.ejecutar(PROCESO_ID);
 
         verify(procesoLiquidacionCrossSlice, never()).liquidar(any(), any(), any(), anyBoolean());
+        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.OMITIDO);
         assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.BLOQUEADA);
         assertThat(procesoFinal()).extracting(ProcesoGeneral::estado, ProcesoGeneral::omitidos,
                 ProcesoGeneral::procesados).containsExactly(EstadoProcesoGeneral.COMPLETADO, 1, 1);
+    }
+
+    @Test
+    void liquidarOmitePeriodoNoLiquidableYEliminaLiquidacion() {
+        dadoLiquidarSinBloqueo();
+        when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(false);
+        when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(liquidacion(new BigDecimal("198776.00"))))
+                .thenReturn(Optional.empty());
+
+        runner.ejecutar(PROCESO_ID);
+
+        verify(procesoLiquidacionCrossSlice).eliminarLiquidacion(LEGAJO, ANHO, MES, false);
+        verify(procesoLiquidacionCrossSlice, never()).liquidar(any(), any(), any(), anyBoolean());
+        ResultadoLegajoGeneral detalle = detalleGuardado();
+        assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.OMITIDO);
+        assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.PERIODO_NO_LIQUIDABLE);
+        assertThat(detalle.detalle()).contains("Se eliminó la liquidación previa", "198776.00");
+        assertThat(procesoFinal()).extracting(ProcesoGeneral::omitidos, ProcesoGeneral::fallidos)
+                .containsExactly(1, 0);
+    }
+
+    @Test
+    void liquidarOmiteSinLiquidacionPreviaNoElimina() {
+        dadoLiquidarSinBloqueo();
+        when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(false);
+        when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES)).thenReturn(Optional.empty());
+
+        runner.ejecutar(PROCESO_ID);
+
+        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
+        assertThat(detalleGuardado().detalle()).doesNotContain("Se eliminó");
+    }
+
+    @Test
+    void liquidarOmitePersonaNoLiquidableYEliminaLiquidacion() {
+        dadoProceso(TipoProcesoGeneral.LIQUIDAR, false);
+        when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
+        when(reglas.hayControl(ANHO, MES)).thenReturn(true);
+        when(reglas.validarPersona(LEGAJO, ANHO, MES)).thenReturn(Optional.of(
+                Inelegibilidad.de(MotivoInelegibilidad.PERSONA_NO_LIQUIDABLE, "no liquidable")));
+        when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(liquidacion(new BigDecimal("1000.00"))))
+                .thenReturn(Optional.empty());
+
+        runner.ejecutar(PROCESO_ID);
+
+        verify(procesoLiquidacionCrossSlice).eliminarLiquidacion(LEGAJO, ANHO, MES, false);
+        ResultadoLegajoGeneral detalle = detalleGuardado();
+        assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.PERSONA_NO_LIQUIDABLE);
+        assertThat(detalle.detalle()).contains("Se eliminó la liquidación previa");
+    }
+
+    @Test
+    void liquidarOmiteSinControlNoElimina() {
+        dadoProceso(TipoProcesoGeneral.LIQUIDAR, false);
+        when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
+        when(reglas.hayControl(ANHO, MES)).thenReturn(false);
+        when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(liquidacion(new BigDecimal("1000.00"))));
+
+        runner.ejecutar(PROCESO_ID);
+
+        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
+        ResultadoLegajoGeneral detalle = detalleGuardado();
+        assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.SIN_CONTROL);
+        assertThat(detalle.detalle()).doesNotContain("Se eliminó");
+    }
+
+    @Test
+    void liquidarOmiteLiquidacionBloqueadaNoEliminaEInforma() {
+        dadoProceso(TipoProcesoGeneral.LIQUIDAR, true);
+        when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
+        when(reglas.hayControl(ANHO, MES)).thenReturn(true);
+        when(reglas.validarPersona(LEGAJO, ANHO, MES)).thenReturn(Optional.empty());
+        when(reglas.novedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
+        when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(false);
+        when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(liquidacionBloqueada(new BigDecimal("1000.00"))));
+        when(reglas.estaBloqueada(any())).thenReturn(true);
+
+        runner.ejecutar(PROCESO_ID);
+
+        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
+        ResultadoLegajoGeneral detalle = detalleGuardado();
+        assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.OMITIDO);
+        assertThat(detalle.detalle()).contains("bloqueada");
+    }
+
+    @Test
+    void liquidarOmiteYFallaAlEliminarLiquidacion() {
+        dadoLiquidarSinBloqueo();
+        when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(false);
+        when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(liquidacion(new BigDecimal("1000.00"))));
+        doThrow(new RuntimeException("boom")).when(procesoLiquidacionCrossSlice)
+                .eliminarLiquidacion(LEGAJO, ANHO, MES, false);
+
+        runner.ejecutar(PROCESO_ID);
+
+        ResultadoLegajoGeneral detalle = detalleGuardado();
+        assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.FALLIDO);
+        assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.ERROR);
+        assertThat(detalle.detalle()).contains("No se pudo eliminar la liquidación previa", "boom");
+        assertThat(procesoFinal()).extracting(ProcesoGeneral::omitidos, ProcesoGeneral::fallidos)
+                .containsExactly(0, 1);
+    }
+
+    @Test
+    void liquidarOmiteYNoSeEliminaLiquidacion() {
+        dadoLiquidarSinBloqueo();
+        when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(false);
+        when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(liquidacion(new BigDecimal("1000.00"))))
+                .thenReturn(Optional.of(liquidacion(new BigDecimal("1000.00"))));
+
+        runner.ejecutar(PROCESO_ID);
+
+        ResultadoLegajoGeneral detalle = detalleGuardado();
+        assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.FALLIDO);
+        assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.ERROR);
+        assertThat(detalle.detalle()).contains("No se eliminó la liquidación previa");
     }
 
     @Test
@@ -159,8 +283,21 @@ class ProcesoGeneralRunnerTest {
         return new PersonaView(LEGAJO, new BigDecimal("12345678"), "PEREZ", "JUAN", 1, "S", 1, "S");
     }
 
+    private void dadoLiquidarSinBloqueo() {
+        dadoProceso(TipoProcesoGeneral.LIQUIDAR, false);
+        when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
+        when(reglas.hayControl(ANHO, MES)).thenReturn(true);
+        when(reglas.validarPersona(LEGAJO, ANHO, MES)).thenReturn(Optional.empty());
+        when(reglas.novedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
+    }
+
     private LiquidacionView liquidacion(BigDecimal neto) {
         return new LiquidacionView(1L, LEGAJO, ANHO, MES, (byte) 0, 1, "S", neto, BigDecimal.ZERO,
+                BigDecimal.ZERO, neto, OffsetDateTime.now(), null, 1, "S");
+    }
+
+    private LiquidacionView liquidacionBloqueada(BigDecimal neto) {
+        return new LiquidacionView(1L, LEGAJO, ANHO, MES, (byte) 1, 1, "S", neto, BigDecimal.ZERO,
                 BigDecimal.ZERO, neto, OffsetDateTime.now(), null, 1, "S");
     }
 
