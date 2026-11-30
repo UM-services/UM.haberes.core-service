@@ -169,12 +169,12 @@ public class ProcesoGeneralRunner {
         }
         Optional<Inelegibilidad> inelegibilidad = reglas.validarPersona(legajoId, anho, mes);
         if (inelegibilidad.isPresent()) {
-            return resultado(persona, EstadoLegajoGeneral.OMITIDO,
-                    motivo(inelegibilidad.get().motivo()), inelegibilidad.get().mensaje(), null);
+            return omitir(proceso, persona, liquidacion, motivo(inelegibilidad.get().motivo()),
+                    inelegibilidad.get().mensaje());
         }
         if (!reglas.periodoLiquidable(legajoId, anho, mes, reglas.novedades(legajoId, anho, mes))) {
-            return resultado(persona, EstadoLegajoGeneral.OMITIDO, MotivoResultadoGeneral.PERIODO_NO_LIQUIDABLE,
-                    "El período no tiene cargos ni novedades liquidables.", null);
+            return omitir(proceso, persona, liquidacion, MotivoResultadoGeneral.PERIODO_NO_LIQUIDABLE,
+                    "El período no tiene cargos ni novedades liquidables.");
         }
 
         procesoLiquidacionCrossSlice.liquidar(legajoId, anho, mes, proceso.forzar());
@@ -187,6 +187,47 @@ public class ProcesoGeneralRunner {
         BigDecimal neto = generada.get().totalNeto() == null ? BigDecimal.ZERO : generada.get().totalNeto();
         return resultado(persona, EstadoLegajoGeneral.LIQUIDADO, null,
                 "Liquidación generada correctamente.", neto);
+    }
+
+    /**
+     * Omite el legajo. Si la omisión es de negocio y existe una liquidación previa no bloqueada, la
+     * elimina para que no quede un pago posible de un legajo que no corresponde liquidar.
+     */
+    private ResultadoLegajoGeneral omitir(ProcesoGeneral proceso, PersonaView persona,
+                                          Optional<LiquidacionView> liquidacion, MotivoResultadoGeneral motivo,
+                                          String detalle) {
+        if (liquidacion.isEmpty() || !eliminaLiquidacionAlOmitir(motivo)) {
+            return resultado(persona, EstadoLegajoGeneral.OMITIDO, motivo, detalle, null);
+        }
+        LiquidacionView previa = liquidacion.get();
+        if (reglas.estaBloqueada(liquidacion)) {
+            return resultado(persona, EstadoLegajoGeneral.OMITIDO, motivo,
+                    detalle + " La liquidación previa está bloqueada y no se eliminó.", null);
+        }
+        try {
+            procesoLiquidacionCrossSlice.eliminarLiquidacion(persona.legajoId(), proceso.anho(), proceso.mes(),
+                    proceso.forzar());
+        } catch (RuntimeException e) {
+            log.warn("No se pudo eliminar la liquidación previa del legajo {} del proceso {}: {}",
+                    persona.legajoId(), proceso.procesoId(), mensaje(e));
+            return resultado(persona, EstadoLegajoGeneral.FALLIDO, MotivoResultadoGeneral.ERROR,
+                    detalle + " No se pudo eliminar la liquidación previa: " + mensaje(e), null);
+        }
+        if (liquidacionCrossSlice.porClaveUnica(persona.legajoId(), proceso.anho(), proceso.mes()).isPresent()) {
+            return resultado(persona, EstadoLegajoGeneral.FALLIDO, MotivoResultadoGeneral.ERROR,
+                    detalle + " No se eliminó la liquidación previa; revise el bloqueo del período.", null);
+        }
+        BigDecimal neto = previa.totalNeto() == null ? BigDecimal.ZERO : previa.totalNeto();
+        return resultado(persona, EstadoLegajoGeneral.OMITIDO, motivo,
+                detalle + " Se eliminó la liquidación previa (neto " + neto.toPlainString() + ").", null);
+    }
+
+    private boolean eliminaLiquidacionAlOmitir(MotivoResultadoGeneral motivo) {
+        return switch (motivo) {
+            case PERSONA_INEXISTENTE, PERSONA_NO_LIQUIDABLE, SIN_LIQUIDACION_ANTERIOR,
+                    PERIODO_NO_LIQUIDABLE -> true;
+            case BLOQUEADA, SIN_CONTROL, SIN_LIQUIDACION, NO_LIQUIDABLE, ERROR -> false;
+        };
     }
 
     private ResultadoLegajoGeneral generarCargos(ProcesoGeneral proceso, PersonaView persona) {

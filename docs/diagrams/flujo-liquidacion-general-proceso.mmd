@@ -31,6 +31,8 @@ flowchart TD
         TIPO{"Tipo de proceso"}
         CARGOS["CARGOS<br/>bloqueo con forzar en false<br/>genera cargos y cuenta docentes y no docentes"]
         LIQUIDAR["LIQUIDAR<br/>bloqueo, control, persona y período liquidable<br/>motor y relectura de la liquidación"]
+        OMITIR["Omisión de negocio<br/>elimina la liquidación previa no bloqueada<br/>e informa el neto eliminado"]
+        VERIF["Verificación del borrado<br/>bloqueada se conserva<br/>si sigue existiendo o falla: FALLIDO"]
         ELIMINAR["ELIMINAR<br/>bloqueo, borrado y verificación<br/>de que la liquidación ya no exista"]
         DETALLE["Resultado por legajo<br/>LIQUIDADO, ELIMINADO, GENERADO,<br/>OMITIDO o FALLIDO"]
     end
@@ -65,9 +67,13 @@ flowchart TD
     TIPO --> ELIMINAR
     CARGOS --> REG
     LIQUIDAR --> REG
+    LIQUIDAR --> OMITIR
+    OMITIR --> VERIF
+    VERIF --> REG
     ELIMINAR --> REG
     CARGOS --> DETALLE
     LIQUIDAR --> DETALLE
+    OMITIR --> DETALLE
     ELIMINAR --> DETALLE
     DETALLE --> DET
     RUN -->|"actualiza contadores y estado"| PROC
