@@ -1,0 +1,104 @@
+---
+title: "Imputación Masiva de Haberes y Asiento de Sueldos"
+---
+sequenceDiagram
+    autonumber
+    actor Usuario
+    participant Ctrl as AsientoSueldosController
+    participant Svc as AsientoSueldosService
+    participant Builder as PropuestaAsientoSueldosBuilder
+    participant JobSvc as AsientoSueldosJobService
+    participant Worker as AsientoSueldosJobWorker
+    participant Runner as AsientoSueldosJobRunner
+    participant Progreso as AsientoSueldosJobProgressReporter
+    participant Contable as ContableService
+    participant Escritura as AsientoSueldosEscrituraAdapter
+    participant Tes as tesoreria-core-service
+    participant DB as MySQL
+
+    Note over Usuario,DB: Propuesta y escritura del asiento del período
+
+    Usuario->>Ctrl: GET /contable/asientoSueldos/periodo/{anho}/{mes}
+    Ctrl->>Svc: getPeriodo(anho, mes)
+    Svc-->>Ctrl: acreditación, totales, ejercicio, asiento actual y diferencias
+    Ctrl-->>Usuario: 200 OK
+
+    Usuario->>Ctrl: POST /contable/asientoSueldos/preview
+    Ctrl->>Svc: proponer(anho, mes, sueldosAjustado, lineasManuales)
+    Svc->>Builder: construir(contexto con sueldos, aportes, totales y carga manual)
+    Builder-->>Svc: líneas Debe/Haber, totales, cuadre y advertencias
+    Svc-->>Ctrl: propuesta sin escritura
+    Ctrl-->>Usuario: 200 OK
+
+    Usuario->>Ctrl: POST /contable/asientoSueldos
+    Ctrl->>Svc: generar(datos del asiento)
+    Svc->>Escritura: registrar(fecha contable, número, vínculo, concepto, líneas)
+    Escritura->>Tes: POST /asientoSueldos
+    Tes-->>Escritura: asiento persistido con orden, totales y cuadre
+    Svc->>Svc: actualizar acreditación con fecha contable, orden y sueldos
+    alt falla la actualización de la acreditación
+        Svc->>Escritura: eliminar(fecha, orden) para compensar
+        Escritura->>Tes: DELETE /asientoSueldos/{fecha}/{orden}
+        Svc-->>Ctrl: 502 ESCRITURA_FALLIDA o 500 COMPENSACION_FALLIDA
+    end
+    Ctrl-->>Usuario: 200 OK, 409 sin acreditación o totales, 502 si falla la escritura
+
+    Usuario->>Ctrl: DELETE /contable/asientoSueldos/{anho}/{mes}
+    Ctrl->>Svc: borrarAsiento(anho, mes)
+    Svc->>Escritura: eliminar(fecha, ordenContable)
+    Escritura->>Tes: DELETE /asientoSueldos/{fecha}/{orden}
+    Ctrl-->>Usuario: 204 No Content o 404 ASIENTO_INEXISTENTE
+
+    Usuario->>Ctrl: DELETE /contable/asientoSueldos/imputaciones/{anho}/{mes}
+    Ctrl->>Svc: borrarImputaciones(anho, mes)
+    Svc->>Contable: deleteAllByPeriodo y borrado de las diferencias
+    Svc-->>Ctrl: cantidad de diferencias eliminadas
+    Ctrl-->>Usuario: 204 No Content
+
+    Note over Usuario,DB: Job asíncrono de regeneración de imputaciones individuales
+
+    Usuario->>Ctrl: POST /contable/asientoSueldos/individuales {anho, mes}
+    Ctrl->>JobSvc: crear(anho, mes, actorId, actorLogin)
+    alt ya hay un job PENDIENTE o EN_PROCESO en el período
+        JobSvc-->>Ctrl: no iniciado con motivo JOB_EN_CURSO
+        Ctrl-->>Usuario: 409 con X-Job-Motivo
+    else sin job activo
+        JobSvc->>DB: INSERT contable_asiento_sueldos_job en PENDIENTE con etapa ENCOLADO
+        Ctrl-->>Usuario: 202 con jobId
+    end
+
+    loop cada delay-ms, con un solo slot de ejecución
+        Worker->>JobSvc: reclamarSiguiente()
+        JobSvc->>DB: el PENDIENTE más antiguo pasa a EN_PROCESO e incrementa intentos
+        Worker->>Runner: procesar(jobId) en asientoSueldosExecutor
+        Runner->>Progreso: etapa LIMPIANDO
+        Runner->>Svc: borrarImputaciones(anho, mes)
+        Svc->>Contable: deleteAllByPeriodo y borrado de las diferencias
+        Runner->>DB: liquidaciones acreditadas del período
+        Runner->>Progreso: iniciar(total) y etapa GENERANDO
+        loop por cada legajo acreditado
+            Runner->>Contable: generateByLegajo(legajoId, anho, mes)
+            alt falla el legajo
+                Runner->>Runner: acumular ErrorAsientoSueldos y continuar
+            end
+            Runner->>Progreso: avanzar(procesados) cada progreso-cada-legajos
+            Progreso->>DB: actualizar procesados y heartbeat en REQUIRES_NEW
+        end
+        Runner->>Progreso: etapa FINALIZANDO
+        Runner->>JobSvc: completar(jobId, errores)
+        JobSvc->>DB: estado COMPLETADO, procesados y errores_json
+    end
+
+    Usuario->>Ctrl: GET /contable/asientoSueldos/individuales/jobs/{jobId}
+    Ctrl->>JobSvc: findById(jobId) y errores(jobId)
+    Ctrl-->>Usuario: estado, etapa, progreso, intentos y errores por legajo
+
+    Usuario->>Ctrl: POST /contable/asientoSueldos/individuales/jobs/{jobId}/reintentar
+    Ctrl->>JobSvc: reintentar(jobId)
+    JobSvc->>DB: vuelve a PENDIENTE si está ERROR o EN_PROCESO vencido
+    Ctrl-->>Usuario: 202 Accepted o 409 JOB_ESTADO
+
+    Worker->>JobSvc: recuperarVencidos(stale-minutes) cada recovery-delay-ms
+    JobSvc->>DB: EN_PROCESO con heartbeat vencido pasa a ERROR
+    Worker->>JobSvc: purgar(retencion-job-dias) a las 4:35
+    JobSvc->>DB: elimina los jobs finalizados vencidos
