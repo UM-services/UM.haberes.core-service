@@ -68,4 +68,22 @@ class RutasPermisosTest {
     void lasRutasSinReglaQuedanSinPermiso() {
         assertThat(rutas.requeridas("GET", "/api/haberes/core/desconocido")).isEmpty();
     }
+
+    @Test
+    void lasPlanillasDeImputacionAceptanContabilidad() {
+        List<String> planilla = rutas
+                .requeridas("GET", "/api/haberes/core/sheet/comparaImputacionSueldos/2026/1/2026/11")
+                .orElseThrow();
+        assertThat(planilla).contains("contabilidad.*");
+
+        List<String> cruce = rutas
+                .requeridas("GET", "/api/haberes/core/sheet/cruceImputaciones/2026/11")
+                .orElseThrow();
+        assertThat(cruce).contains("contabilidad.*");
+
+        List<String> otro = rutas
+                .requeridas("GET", "/api/haberes/core/sheet/otroReporte/2026/11")
+                .orElseThrow();
+        assertThat(otro).doesNotContain("contabilidad.*");
+    }
 }

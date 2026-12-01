@@ -232,6 +232,10 @@ public class RutasPermisos {
             any("/api/haberes/core/mailing", List.of("liquidacion.general.procesar", "consultas.*")),
             any("/api/haberes/core/makeLiquidacion", List.of("liquidacion.general.procesar", "liquidacion.individual.procesar")),
             any("/api/haberes/core/ordenPago", List.of("liquidacion.general.procesar", "contabilidad.*")),
+            any("/api/haberes/core/sheet/comparaImputacionSueldos", List.of(
+                    "liquidacion.general.procesar", "consultas.*", "contabilidad.*")),
+            any("/api/haberes/core/sheet/cruceImputaciones", List.of(
+                    "liquidacion.general.procesar", "consultas.*", "contabilidad.*")),
             any("/api/haberes/core/sheet", List.of("liquidacion.general.procesar", "consultas.*")),
             any("/api/haberes/core/tool", List.of("liquidacion.general.procesar", "designaciones.general.gestionar")),
             any("/api/haberes/core/formulario", List.of("liquidacion.general.procesar", "consultas.*")),

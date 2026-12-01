@@ -358,15 +358,33 @@ permisos:
     activo: true
 
   - aplicacion: HABERES
+    clave: contabilidad.imputaciones_cargos.editar
+    modulo: contabilidad
+    descripcion: "Editar cuentas contables de las imputaciones de cargos"
+    activo: true
+
+  - aplicacion: HABERES
     clave: contabilidad.imputaciones_cargos_clase.ver
     modulo: contabilidad
     descripcion: "Consultar imputaciones contables de cargos con clase"
     activo: true
 
   - aplicacion: HABERES
+    clave: contabilidad.imputaciones_cargos_clase.editar
+    modulo: contabilidad
+    descripcion: "Editar cuentas contables de las imputaciones de cargos con clase"
+    activo: true
+
+  - aplicacion: HABERES
     clave: contabilidad.imputaciones_codigos.ver
     modulo: contabilidad
     descripcion: "Consultar imputaciones contables de códigos"
+    activo: true
+
+  - aplicacion: HABERES
+    clave: contabilidad.imputaciones_codigos.editar
+    modulo: contabilidad
+    descripcion: "Editar cuentas contables de las imputaciones de códigos"
     activo: true
 
   # --- Administrador ---

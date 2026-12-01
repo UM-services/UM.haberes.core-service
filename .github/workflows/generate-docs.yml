@@ -140,6 +140,7 @@ jobs:
                   { file: 'diagrams/flujo-orden-pago.mmd', title: '💵 Secuencia: Orden de Pago' },
                   { file: 'diagrams/flujo-contable-asiento.mmd', title: '📒 Secuencia: Cierre Contable por Legajo' },
                   { file: 'diagrams/flujo-contabilidad-imputaciones.mmd', title: '🧾 Secuencia: Imputaciones Contables' },
+                  { file: 'diagrams/flujo-asiento-sueldos.mmd', title: '🧾 Secuencia: Imputación Masiva de Haberes y Asiento de Sueldos' },
                   { file: 'diagrams/flujo-catalogos-liquidacion.mmd', title: '📚 Secuencia: Catálogos (Códigos, Categorías, Cargos)' },
                   { file: 'diagrams/flujo-persona-consultas.mmd', title: '👤 Secuencia: Consultas de Personas' },
                   { file: 'diagrams/flujo-upload-contactos.mmd', title: '📤 Secuencia: Upload de Contactos' },
