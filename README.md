@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**3.5.0** (2026-11-30)
+**3.6.0** (2026-12-01)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -81,6 +81,7 @@ Personas y cursos:
 Contabilidad y reportes:
 - `docs/diagrams/flujo-contable-asiento.mmd`
 - `docs/diagrams/flujo-contabilidad-imputaciones.mmd`
+- `docs/diagrams/flujo-asiento-sueldos.mmd`
 - `docs/diagrams/flujo-legajobanco-filtro-codigo.mmd`
 - `docs/diagrams/flujo-vistas-reporte.mmd`
 - `docs/diagrams/flujo-sheets-reportes.mmd`
@@ -110,6 +111,7 @@ La documentación y los diagramas se generan automáticamente en cada push a la 
 - Gestión de designaciones y cargos docentes/no docentes
 - Procesamiento de acreditaciones
 - Generación asíncrona del archivo de acreditación bancaria con jobs persistentes, progreso, reintento y descarga del archivo
+- Imputación masiva de haberes: propuesta y escritura del asiento de sueldos contra tesoreria-core y regeneración de imputaciones individuales con jobs persistentes
 - Generación de reportes en PDF y Excel
 - API REST documentada con OpenAPI
 - Respuestas REST con relaciones anidadas (persona, dependencia, facultad, geográfica, categoría, código y conceptos AFIP) para los clientes que antes resolvían esos datos con consultas adicionales
@@ -182,6 +184,14 @@ retención de la purga diaria, y `progreso-cada-legajos` (`25`) cada cuántos le
 persiste el avance. La orden de pago usa `haberes.orden-pago.prefijo`
 (`HABERES_ORDEN_PAGO_PREFIJO`, default `15`) cuando no hay `acreditacion_pago.punto_venta_pago`.
 
+El job de imputaciones individuales del asiento de sueldos se configura con
+`haberes.asiento-sueldos.job.*` (`HABERES_ASIENTO_SUELDOS_JOB_*`): `delay-ms` (default `5000`)
+es la espera entre despachos, `stale-minutes` (`15`) el heartbeat a partir del cual un job
+`EN_PROCESO` se considera vencido, `recovery-delay-ms` (`300000`) la espera entre recuperaciones,
+`reset-on-startup` (`true`) marca como `ERROR` los `EN_PROCESO` al arrancar (desactivar en
+multi-instancia), `retencion-job-dias` (`365`) la retención de la purga diaria y
+`progreso-cada-legajos` (`25`) cada cuántos legajos se persiste el avance.
+
 
 ## Auditoría de operaciones
 
@@ -209,7 +219,7 @@ persiste el avance. La orden de pago usa `haberes.orden-pago.prefijo`
 | `HABERES_AUDIT_REQUEST_EVENTS` | `true` | Emitir un evento por operación |
 | `HABERES_AUDIT_CHANGE_EVENTS` | `true` | Emitir un evento por cambio de entidad |
 | `HABERES_AUDIT_MASK_FIELDS` | `password,cbu,cuenta,documento` | Campos que se enmascaran |
-| `HABERES_AUDIT_EXCLUDED_ENTITIES` | `BuildEntity,ConversionLogEntity,LiquidacionGeneralProcesoEntity,LiquidacionGeneralDetalleEntity,ArchivoAcreditacionJobEntity,ArchivoAcreditacionContenidoEntity` | Entidades no auditadas |
+| `HABERES_AUDIT_EXCLUDED_ENTITIES` | `BuildEntity,ConversionLogEntity,LiquidacionGeneralProcesoEntity,LiquidacionGeneralDetalleEntity,ArchivoAcreditacionJobEntity,ArchivoAcreditacionContenidoEntity,AsientoSueldosJobEntity` | Entidades no auditadas |
 | `HABERES_AUDIT_MAX_ATTEMPTS` | `10` | Intentos antes de marcar `FAILED` |
 | `HABERES_AUDIT_BATCH_SIZE` | `200` | Eventos por lote del sender |
 | `HABERES_AUDIT_SENDER_DELAY_MS` | `2000` | Espera entre corridas del sender |
@@ -402,6 +412,34 @@ impide dar de alta el período sólo con el límite de novedades (`ddl-auto: non
 `legajobanco.acreditado` admite `NULL`: el alta lo normaliza a `0`, una actualización que no informa
 el campo conserva el valor existente y el `PUT` respeta el `legajoBancoId` del path. El body común
 sigue aceptando `acreditado` en el modo individual.
+
+### Imputación masiva de haberes (asiento de sueldos)
+- `GET /api/haberes/core/contable/asientoSueldos/periodo/{anho}/{mes}` - Estado del período: acreditación, totales de salida e imputados, ejercicio, asiento actual y diferencias por legajo
+- `POST /api/haberes/core/contable/asientoSueldos/preview` - Propuesta del asiento con body `{anho, mes, sueldosAjustado, lineasManuales}`; no escribe y devuelve líneas Debe/Haber, totales, cuadre y advertencias
+- `POST /api/haberes/core/contable/asientoSueldos` - Genera el asiento con body `{anho, mes, numero, concepto, sueldosOriginal, sueldosAjustado, contribucionesPatronales, lineas}`, lo persiste en tesoreria-core y actualiza la acreditación; si la acreditación falla, revierte el asiento
+- `DELETE /api/haberes/core/contable/asientoSueldos/{anho}/{mes}` - Borra el asiento del período (`404` si la acreditación no tiene orden contable)
+- `DELETE /api/haberes/core/contable/asientoSueldos/imputaciones/{anho}/{mes}` - Borra las imputaciones y las diferencias del período (`204`)
+- `POST /api/haberes/core/contable/asientoSueldos/individuales` - Crea el job de regeneración de imputaciones individuales con body `{anho, mes}`. Responde `202` con el `jobId`, o `409` con el job activo y `X-Job-Motivo: JOB_EN_CURSO`
+- `GET /api/haberes/core/contable/asientoSueldos/individuales/jobs/{jobId}` - Estado, etapa, total/procesados, progreso, intentos y errores por legajo
+- `GET /api/haberes/core/contable/asientoSueldos/individuales/jobs/periodo/{anho}/{mes}` - Últimos 20 jobs del período
+- `POST /api/haberes/core/contable/asientoSueldos/individuales/jobs/{jobId}/reintentar` - Vuelve a `PENDIENTE` un job `ERROR` o `EN_PROCESO` vencido (`202`)
+- `POST /api/haberes/core/contable/asientoSueldos/individuales/jobs/{jobId}/cancelar` - Cancela un job `PENDIENTE` (`204`)
+
+La propuesta replica `frmAsiento.cmdProponer_Click` de bonos.vb6: concepto `Sueldos MM/AAAA`, fecha
+contable el último día del mes y reemplazo completo del asiento. La escritura va a tesoreria-core por
+OpenFeign (`AsientoSueldosClient`); si la acreditación no puede actualizarse, el asiento se elimina
+como compensación y el error informa si esa compensación también falló.
+
+El job masivo reproduce `frmAsiento.cmdGenerarIndividuales`: limpia las imputaciones del período y
+sus diferencias, y ejecuta `ContableService.generateByLegajo` por cada liquidación acreditada,
+acumulando los errores sin abortar el resto. Corre un job a la vez, persiste el progreso cada 25
+legajos en una transacción aparte, recupera jobs vencidos por heartbeat, marca los `EN_PROCESO` como
+`ERROR` al arrancar y purga los finalizados a las 4:35. Aplicar `sql/034_asiento_sueldos_job.sql`
+antes de desplegar (`ddl-auto: none`).
+
+Las planillas `GET /sheet/comparaImputacionSueldos/{anhoDesde}/{mesDesde}/{anhoHasta}/{mesHasta}` y
+`GET /sheet/cruceImputaciones/{anho}/{mes}` aceptan `liquidacion.general.procesar`, `consultas.*` o
+`contabilidad.*`; los endpoints de `/contable` siguen cubiertos por `contabilidad.*`.
 
 ### Novedades (carga masiva y transferencia)
 - `POST /api/haberes/core/novedadfile/upload/{anho}/{mes}/{stepByStep}` - Carga la planilla Excel a la tabla de pendientes
@@ -604,7 +642,7 @@ El servicio sigue una arquitectura hexagonal (puertos y adaptadores):
 El servicio tiene RBAC propio en el slice `hexagonal/seguridad`: permisos por módulo, roles,
 asignación de roles por usuario, overrides individuales y autenticación con tokens.
 
-- **Fuente de verdad**: `src/main/resources/permisos.yaml` (71 claves en los módulos
+- **Fuente de verdad**: `src/main/resources/permisos.yaml` (75 claves en los módulos
   `administrador`, `comun`, `consultas`, `contabilidad`, `designaciones`, `liquidacion`,
   `movimientos`, `novedades` y `seguridad`) y `roles.yaml` (semillas `ADMIN_HABERES`,
   `OPERADOR_NOVEDADES`, `OPERADOR_LIQUIDACION` y `CONSULTA_HABERES`). El sync corre al arrancar
