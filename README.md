@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**3.6.0** (2026-12-01)
+**3.7.0** (2026-12-03)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -87,6 +87,7 @@ Contabilidad y reportes:
 - `docs/diagrams/flujo-sheets-reportes.mmd`
 - `docs/diagrams/flujo-libro-sueldo.mmd`
 - `docs/diagrams/flujo-sijp.mmd`
+- `docs/diagrams/flujo-afip.mmd`
 - `docs/diagrams/flujo-contratados-planilla.mmd`
 - `docs/diagrams/flujo-administracion-formularios.mmd`
 
@@ -112,6 +113,7 @@ La documentación y los diagramas se generan automáticamente en cada push a la 
 - Procesamiento de acreditaciones
 - Generación asíncrona del archivo de acreditación bancaria con jobs persistentes, progreso, reintento y descarga del archivo
 - Imputación masiva de haberes: propuesta y escritura del asiento de sueldos contra tesoreria-core y regeneración de imputaciones individuales con jobs persistentes
+- Generación de archivos AFIP SICORE y Registral (docente y no docente), con omisión informada de legajos sin datos válidos
 - Generación de reportes en PDF y Excel
 - API REST documentada con OpenAPI
 - Respuestas REST con relaciones anidadas (persona, dependencia, facultad, geográfica, categoría, código y conceptos AFIP) para los clientes que antes resolvían esos datos con consultas adicionales
@@ -375,6 +377,13 @@ la liquidación sigue existiendo, el legajo queda `FALLIDO` con motivo `ERROR`. 
 ### Seguridad social (SIJP)
 - `GET /api/haberes/core/sijp/{anho}/{mes}/{variante}` - Genera el archivo SIJP del período (`variante`: `normal` o `etec`). Devuelve el `.txt` en Base64 (registros de 499 caracteres, CRLF y windows-1252), la cantidad de registros y las listas `omitidos`/`advertencias` (vacías: hoy la generación bloquea en lugar de omitir); responde `400` si la variante no es `normal`/`etec`, `404` si el período no tiene control y `422` si no hay legajos liquidados o alguno no tiene persona/CUIL de 11 dígitos
 - `GET /api/haberes/core/makeLiquidacion/generateSIJP/{anho}/{mes}` - Alias legado de la variante normal; escribe `sijp-<anho>-<mes>.txt` en `path.files`
+
+### AFIP, SAC y planilla No Docentes
+- `GET /api/haberes/core/afip/{variante}/{anho}/{mes}` - Genera un archivo AFIP del período (`variante`: `sicore`, `registral-docente` o `registral-no-docente`). Devuelve el `.txt` en Base64 (windows-1252, CRLF), la cantidad de registros y las listas `omitidos`/`advertencias`; los legajos sin persona, sin CUIL de 11 dígitos o sin actividad se omiten y se informan
+- `GET /api/haberes/core/planilla-no-docentes/categorias/{anho}/{mes}` - Descarga la planilla XLSX de categorías no docentes del período
+- `GET /api/haberes/core/planilla-no-docentes/codigos/{anho}/{mes}` - Descarga la planilla XLSX de códigos no docentes del período
+- `GET /api/haberes/core/sac/simular/{anho}/{semestre}` - Descarga la simulación XLSX del SAC del semestre
+- `POST /api/haberes/core/sac/generar/{anho}/{semestre}/{adelanto}` - Genera la liquidación del SAC (`204`); `adelanto` es `0` o `1`
 
 ### Acreditación bancaria (archivo Santander y Otros Bancos)
 - `POST /api/haberes/core/acreditacion/archivo/jobs/{banco}` - Crear el job de generación masiva (`banco`: `santander` u `otrosbancos`) con body `{anho, mes, fechaPago, numEnvio, salida, dependenciaId, codigoId, cci}`. Responde `202` con el `jobId`, o `409` con el job activo y `X-Job-Motivo: JOB_EN_CURSO` si ya hay uno `PENDIENTE`/`EN_PROCESO` para el período y banco

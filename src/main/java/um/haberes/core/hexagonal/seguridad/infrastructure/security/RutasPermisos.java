@@ -68,6 +68,10 @@ public class RutasPermisos {
                     "liquidacion.novedades.gestionar", "novedades.anotador.gestionar",
                     "novedades.designaciones.ver")),
             any("/api/haberes/core/sijp", List.of("liquidacion.sijp.generar")),
+            any("/api/haberes/core/afip", List.of("liquidacion.afip_sicore.generar")),
+            get("/api/haberes/core/planilla-no-docentes", List.of("liquidacion.planilla_no_docentes.ver")),
+            get("/api/haberes/core/sac", List.of("liquidacion.sac.generar")),
+            post("/api/haberes/core/sac/generar", List.of("liquidacion.sac.generar")),
             any("/api/haberes/core/item", List.of("liquidacion.individual.procesar", "liquidacion.general.procesar")),
             any("/api/haberes/core/letra", List.of("liquidacion.individual.procesar", "liquidacion.general.procesar")),
             any("/api/haberes/core/liquidacion", List.of(
@@ -109,6 +113,8 @@ public class RutasPermisos {
             any("/api/haberes/core/asignadoclase", List.of("consultas.*")),
             any("/api/haberes/core/imputado", List.of("consultas.*", "contabilidad.*")),
             any("/api/haberes/core/cargoLiquidacion", List.of("consultas.*", "liquidacion.*")),
+            post("/api/haberes/core/libroSueldo/generate", List.of("liquidacion.libro_sueldos_digital.generar",
+                    "consultas.libro_sueldos.ver", "liquidacion.general.procesar")),
             any("/api/haberes/core/libroSueldo", List.of("consultas.libro_sueldos.ver", "liquidacion.general.procesar")),
 
             // --- Contabilidad ---
