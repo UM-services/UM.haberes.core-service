@@ -44,6 +44,10 @@ public class ActividadService {
 				.orElseThrow(() -> new ActividadException(legajoId, anho, mes));
 	}
 
+	public List<ActividadEntity> findAllByAnhoAndMes(Integer anho, Integer mes) {
+		return repository.findAllByAnhoAndMes(anho, mes);
+	}
+
 	public ActividadEntity add(ActividadEntity actividad) {
 		actividad = repository.save(actividad);
 		log.debug("ActividadEntity -> {}", actividad);
