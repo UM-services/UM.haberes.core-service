@@ -27,3 +27,5 @@ sequenceDiagram
     Usuario->>Ctrl: GET /sheet/generateLiquidables , /generateCategorias , /generateBasicos/{anho}/{mes} , /generatePersonales
     Usuario->>Ctrl: GET /sheet/simulasac/{anho}/{semestre} (simulación SAC)
     Usuario->>Ctrl: GET /sheet/generasac/{anho}/{semestre}/{adelanto} (SAC con adelanto,<br/>usa liquidacionService, novedadService, acreditacionService, contactoService)
+
+    Note over Usuario,FS: Nuevas fachadas sobre SheetService con descarga como adjunto (Tool.generateFile):<br/>PlanillaNoDocentesController (categorías y códigos no docentes)<br/>y SacController (simulación y generación del SAC)

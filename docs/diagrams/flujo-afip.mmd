@@ -1,0 +1,74 @@
+---
+title: "Generación de archivos AFIP (SICORE y Registral)"
+---
+sequenceDiagram
+    autonumber
+    actor Usuario
+    participant Ctrl as AfipController
+    participant Svc as AfipService
+    participant UC as GenerarArchivoAfipUseCaseImpl
+    participant Variante as VarianteAfip
+    participant Items as ItemService
+    participant Liq as LiquidacionService
+    participant Act as ActividadService
+    participant Layout as SicoreLayout / RegistralLayout
+    participant Mapper as AfipDtoMapper
+
+    Usuario->>Ctrl: GET /api/haberes/core/afip/{variante}/{anho}/{mes}
+    Ctrl->>Variante: from(variante)
+    alt variante desconocida
+        Variante-->>Ctrl: IllegalArgumentException
+        Ctrl-->>Usuario: 400 con las variantes válidas
+    end
+    Ctrl->>Svc: generar(anho, mes, variante)
+    Svc->>UC: generar(anho, mes, variante)
+    UC->>UC: validar año (2000-2100) y mes (1-12)
+    alt período inválido
+        UC-->>Ctrl: IllegalArgumentException
+        Ctrl-->>Usuario: 400
+    end
+
+    alt variante sicore
+        UC->>Items: getItemsByCodigo(81, 88 y 90, anho, mes)
+        Items-->>UC: retenciones y devoluciones del período
+        loop por cada item
+            UC->>UC: validar persona y CUIL de 11 dígitos
+            alt sin persona o CUIL inválido
+                UC->>UC: agregar a omitidos (no emite línea ni avanza la secuencia)
+            else legajo válido
+                UC->>UC: armar RegistroRetencion (comprobante 7 para 81,<br/>8 para 88/90, base 0 en retención e importe absoluto)
+                UC->>Layout: SicoreLayout.render(registro, secuencia)
+                Layout-->>UC: línea de 211 caracteres (secuencia desde 101)
+            end
+        end
+    else variante registral-docente o registral-no-docente
+        UC->>Liq: getLiquidacionesByPeriodo(anho, mes)
+        Liq-->>UC: liquidaciones del período
+        UC->>Act: findAllByAnhoAndMes(anho, mes)
+        Act-->>UC: actividades indexadas por legajoId
+        loop por cada liquidación
+            UC->>UC: validar persona y CUIL de 11 dígitos
+            alt sin persona o CUIL inválido
+                UC->>UC: agregar a omitidos
+            else CUIL válido
+                UC->>UC: buscar la actividad del legajo en el período
+                alt sin actividad
+                    UC->>UC: agregar a omitidos (sin actividad en el período)
+                else con actividad
+                    UC->>UC: filtrar por actividad docente o no docente según la variante
+                    UC->>UC: armar RegistroRegistral (convenio 5555/55 docente,<br/>0326/00 no docente, categoría 26519 no docente)
+                    UC->>Layout: RegistralLayout.render(registro)
+                    Layout-->>UC: línea de 129 caracteres
+                end
+            end
+        end
+    end
+
+    UC->>UC: concatenar líneas con CRLF y codificar en windows-1252
+    UC-->>Svc: ArchivoAfip con contenido, cantidad, omitidos y advertencias
+    Svc-->>Ctrl: ArchivoAfip
+    Ctrl->>Mapper: toResponse(archivo)
+    Mapper-->>Ctrl: AfipResponse con contenido en Base64
+    Ctrl-->>Usuario: 200 AfipResponse (nombreArchivo, variante, contenido,<br/>cantidadRegistros, omitidos y advertencias)
+
+    Note over Ctrl,UC: AfipException (hoy reservada) se responde como 422.<br/>Las omisiones no cortan el proceso: se informan en omitidos<br/>y la secuencia SICORE avanza sólo con los registros emitidos.
