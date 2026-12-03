@@ -22,4 +22,6 @@ public interface JpaActividadRepository extends JpaRepository<ActividadEntity, L
 
 	public Optional<ActividadEntity> findByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes);
 
+	public List<ActividadEntity> findAllByAnhoAndMes(Integer anho, Integer mes);
+
 }
