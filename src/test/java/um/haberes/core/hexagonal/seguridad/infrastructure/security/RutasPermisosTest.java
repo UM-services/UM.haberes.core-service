@@ -70,6 +70,28 @@ class RutasPermisosTest {
     }
 
     @Test
+    void lasRutasNuevasDe2026PidenContabilidad() {
+        assertThat(rutas.requeridas("GET", "/api/haberes/core/empresa/actual"))
+                .contains(List.of("contabilidad.empresa.ver",
+                        "contabilidad.empresa.gestionar", "contabilidad.*"));
+        assertThat(rutas.requeridas("PUT", "/api/haberes/core/empresa/1"))
+                .contains(List.of("contabilidad.empresa.ver",
+                        "contabilidad.empresa.gestionar", "contabilidad.*"));
+        assertThat(rutas.requeridas("GET", "/api/haberes/core/contribucion/2026/11"))
+                .contains(List.of("contabilidad.contribucion.ver",
+                        "contabilidad.contribucion.gestionar", "contabilidad.*"));
+        assertThat(rutas.requeridas("POST", "/api/haberes/core/contribucion/2026/11/seed"))
+                .contains(List.of("contabilidad.contribucion.ver",
+                        "contabilidad.contribucion.gestionar", "contabilidad.*"));
+        assertThat(rutas.requeridas("POST", "/api/haberes/core/item-detalle/2026/11/legajo/1"))
+                .contains(List.of("contabilidad.contribucion.ver",
+                        "contabilidad.contribucion.gestionar", "liquidacion.*"));
+        assertThat(rutas.requeridas("POST", "/api/haberes/core/recibo/2026/11/emitir/1"))
+                .contains(List.of("consultas.recibo.ver", "consultas.recibo.generar",
+                        "liquidacion.recibo.emitir", "liquidacion.recibo.anular", "contabilidad.*"));
+    }
+
+    @Test
     void lasPlanillasDeImputacionAceptanContabilidad() {
         List<String> planilla = rutas
                 .requeridas("GET", "/api/haberes/core/sheet/comparaImputacionSueldos/2026/1/2026/11")

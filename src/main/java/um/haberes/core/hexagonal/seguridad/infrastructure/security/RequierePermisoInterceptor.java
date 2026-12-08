@@ -97,7 +97,8 @@ public class RequierePermisoInterceptor implements HandlerInterceptor {
                 || path.startsWith("/v3/api-docs")
                 || path.equals("/error")
                 || path.startsWith("/api/haberes/core/auth")
-                || path.startsWith("/api/haberes/core/usuario/isuservalid");
+                || path.startsWith("/api/haberes/core/usuario/isuservalid")
+                || path.startsWith("/api/haberes/core/recibo/publico");
     }
 
     private List<String> resolver(HandlerMethod handlerMethod, String metodo, String path) {
