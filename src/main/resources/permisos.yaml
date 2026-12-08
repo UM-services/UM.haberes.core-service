@@ -261,6 +261,30 @@ permisos:
     activo: true
 
   - aplicacion: HABERES
+    clave: consultas.recibo.ver
+    modulo: consultas
+    descripcion: "Consultar recibos emitidos"
+    activo: true
+
+  - aplicacion: HABERES
+    clave: consultas.recibo.generar
+    modulo: consultas
+    descripcion: "Generar el borrador y el contenido del recibo"
+    activo: true
+
+  - aplicacion: HABERES
+    clave: liquidacion.recibo.emitir
+    modulo: liquidacion
+    descripcion: "Emitir y numerar recibos"
+    activo: true
+
+  - aplicacion: HABERES
+    clave: liquidacion.recibo.anular
+    modulo: liquidacion
+    descripcion: "Anular recibos emitidos"
+    activo: true
+
+  - aplicacion: HABERES
     clave: consultas.docentes_sede.ver
     modulo: consultas
     descripcion: "Consultar docentes por sede"
@@ -333,6 +357,30 @@ permisos:
     activo: true
 
   # --- Contabilidad ---
+  - aplicacion: HABERES
+    clave: contabilidad.empresa.ver
+    modulo: contabilidad
+    descripcion: "Consultar los datos del empleador para el recibo"
+    activo: true
+
+  - aplicacion: HABERES
+    clave: contabilidad.empresa.gestionar
+    modulo: contabilidad
+    descripcion: "Editar los datos del empleador para el recibo"
+    activo: true
+
+  - aplicacion: HABERES
+    clave: contabilidad.contribucion.ver
+    modulo: contabilidad
+    descripcion: "Consultar las contribuciones patronales del recibo"
+    activo: true
+
+  - aplicacion: HABERES
+    clave: contabilidad.contribucion.gestionar
+    modulo: contabilidad
+    descripcion: "Cargar y ajustar las contribuciones patronales del recibo"
+    activo: true
+
   - aplicacion: HABERES
     clave: contabilidad.imputacion_individual.generar
     modulo: contabilidad

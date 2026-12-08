@@ -37,7 +37,8 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
             "/swagger-ui",
             "/v3/api-docs",
             "/api/haberes/core/auth",
-            "/api/haberes/core/usuario/isuservalid"
+            "/api/haberes/core/usuario/isuservalid",
+            "/api/haberes/core/recibo/publico"
     };
 
     private final TokenService tokenService;
