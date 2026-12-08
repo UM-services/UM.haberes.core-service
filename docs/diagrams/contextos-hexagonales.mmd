@@ -32,6 +32,10 @@ flowchart TD
         SL_INDIVIDUAL["individual"]
         SL_GENERAL["general"]
         SL_AFIP["afip"]
+        SL_CONTRIBUCION["contribucion"]
+        SL_ITEMDETALLE["item_detalle"]
+        SL_RECIBO["recibo"]
+        SL_RECIBOLOTE["recibo/lote (job)"]
         SL_LIQADICIONAL["liquidacion_adicional (planificación)"]:::plan
         SL_NOVEDADUPLOAD["novedad_upload (planificación)"]:::plan
     end
@@ -63,16 +67,23 @@ flowchart TD
         SL_GEOGRAFICA["geografica"]
     end
 
+    subgraph CONFIGURACION ["configuracion"]
+        SL_EMPRESA["empresa"]
+        SL_RECIBOCONF["recibo (flags)"]
+    end
+
     ROOT --> PERSONAS
     ROOT --> CURSOS
     ROOT --> LIQUIDACIONES
     ROOT --> CONTABILIDAD
     ROOT --> SEGURIDAD
     ROOT --> OTROS
+    ROOT --> CONFIGURACION
 
     PERSONAS --- CURSOS
     PERSONAS --- LIQUIDACIONES
     LIQUIDACIONES --- CONTABILIDAD
+    CONFIGURACION --- LIQUIDACIONES
     CURSOS --- LIQUIDACIONES
     SEGURIDAD --- PERSONAS
     SEGURIDAD --- LIQUIDACIONES
