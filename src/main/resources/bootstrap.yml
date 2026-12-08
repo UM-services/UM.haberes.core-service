@@ -11,6 +11,11 @@ app:
   mail:
     username: uid
     password: pwd
+  # Opciones nuevas de la entrega del recibo (aditivas). Se pueden apagar por entorno.
+  recibo:
+    enabled: ${HABERES_RECIBO_ENABLED:true}
+    lsd-v2-enabled: ${HABERES_LSDV2_ENABLED:true}
+    conciliacion-tolerancia: ${HABERES_RECIBO_TOLERANCIA:1.00}
   seguridad:
     # Sincroniza permisos.yaml / roles.yaml contra la base al arrancar.
     manifest-sync-enabled: ${HABERES_SECURITY_MANIFEST_SYNC:true}

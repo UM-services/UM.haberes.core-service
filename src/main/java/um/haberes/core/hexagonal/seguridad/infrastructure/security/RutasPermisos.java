@@ -106,6 +106,10 @@ public class RutasPermisos {
 
             // --- Consultas / reportes ---
             any("/api/haberes/core/bono", List.of("consultas.bono_individual.ver", "consultas.bonos_dependencia.ver")),
+            any("/api/haberes/core/recibo", List.of(
+                    "consultas.recibo.ver", "consultas.recibo.generar",
+                    "liquidacion.recibo.emitir", "liquidacion.recibo.anular",
+                    "contabilidad.*")),
             any("/api/haberes/core/total", List.of("consultas.totales_generales.ver", "consultas.totales_codigo.ver")),
             any("/api/haberes/core/novedadacumulado", List.of("consultas.totales_generales.ver")),
             any("/api/haberes/core/legajocursoCantidad", List.of("consultas.*")),
@@ -118,6 +122,15 @@ public class RutasPermisos {
             any("/api/haberes/core/libroSueldo", List.of("consultas.libro_sueldos.ver", "liquidacion.general.procesar")),
 
             // --- Contabilidad ---
+            any("/api/haberes/core/empresa", List.of(
+                    "contabilidad.empresa.ver", "contabilidad.empresa.gestionar",
+                    "contabilidad.*")),
+            any("/api/haberes/core/contribucion", List.of(
+                    "contabilidad.contribucion.ver", "contabilidad.contribucion.gestionar",
+                    "contabilidad.*")),
+            any("/api/haberes/core/item-detalle", List.of(
+                    "contabilidad.contribucion.ver", "contabilidad.contribucion.gestionar",
+                    "liquidacion.*")),
             any("/api/haberes/core/legajocontabilidad", List.of("contabilidad.*")),
             any("/api/haberes/core/legajocargoclaseimputacion", List.of("contabilidad.*")),
             any("/api/haberes/core/legajocategoriaimputacion", List.of("contabilidad.*")),
