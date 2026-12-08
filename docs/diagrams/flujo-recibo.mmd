@@ -1,0 +1,71 @@
+---
+title: "Emisión, Entrega y Verificación del Recibo de Haberes"
+---
+sequenceDiagram
+    autonumber
+    actor Usuario
+    participant Ctrl as ReciboController
+    participant LoteCtrl as ReciboLoteController
+    participant Svc as ReciboService
+    participant LoteSvc as ReciboLoteService
+    participant Runner as ReciboLoteRunner
+    participant EmpSvc as EmpresaService
+    participant LiqSvc as LiquidacionService
+    participant DetSvc as ItemDetalleService
+    participant ContribSvc as ContribucionCalculoService
+    participant ReciboRepo as ReciboRepository
+    participant EventoRepo as ReciboEventoRepository
+
+    Note over Usuario,EventoRepo: Emisión individual
+    Usuario->>Ctrl: POST /recibo/anho/mes/emitir/legajoId
+    Ctrl->>Svc: emitir legajo, período y tipo
+    Svc->>LiqSvc: liquidación del legajo y período
+    alt sin liquidación o sin items
+        Svc-->>Ctrl: ReciboException 400
+    else liquidación disponible
+        Svc->>EmpSvc: findActual
+        alt sin empresa emisora
+            Svc-->>Ctrl: ReciboException 400
+        else empresa configurada
+            Svc->>DetSvc: traza item_detalle
+            Svc->>ContribSvc: calcular contribuciones del legajo
+            Svc->>Svc: snapshot de cuatro secciones y hash SHA-256
+            Svc->>ReciboRepo: countByPeriodoAndTipo y save
+            Svc->>EventoRepo: save EMITIDO
+            Svc-->>Ctrl: recibo numerado con código de verificación
+        end
+    end
+    Ctrl->>Svc: contenido reciboId
+    Svc-->>Ctrl: ReciboContenido desde contenido_json
+    Ctrl-->>Usuario: 201 ReciboResponse
+
+    Note over Usuario,Runner: Emisión masiva
+    Usuario->>LoteCtrl: POST /recibo/lote/anho/mes
+    LoteCtrl->>LoteSvc: iniciar período, tipo y legajos
+    LoteSvc->>ReciboRepo: job PENDIENTE e items por legajo
+    LoteCtrl-->>Usuario: 202 con jobId
+    LoteCtrl->>Runner: procesar jobId en segundo plano
+    loop cada legajo pendiente
+        Runner->>ReciboRepo: buscar recibo EMITIDO del mismo tipo
+        alt ya existe
+            Runner->>ReciboRepo: item EXISTENTE con el recibo previo
+        else no existe
+            Runner->>Svc: emitir legajo
+            alt emisión correcta
+                Runner->>ReciboRepo: item EMITIDO
+            else error del legajo
+                Runner->>ReciboRepo: item ERROR sin abortar el lote
+            end
+        end
+    end
+    Runner->>ReciboRepo: job COMPLETADO o COMPLETADO_CON_ERRORES
+
+    Note over Usuario,EventoRepo: Entrega, anulación y verificación pública
+    Usuario->>Ctrl: POST /recibo/reciboId/entrega o anular
+    Ctrl->>Svc: registrar evento ENTREGADO o ANULADO con IP
+    Svc->>EventoRepo: save evento
+    Usuario->>Ctrl: GET /recibo/publico/codigo
+    Ctrl->>Svc: findByCodigo
+    Ctrl->>Svc: registrarEvento VISUALIZADO
+    Svc->>EventoRepo: save evento
+    Ctrl-->>Usuario: número, período, tipo, estado y hash

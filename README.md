@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**3.7.0** (2026-12-03)
+**3.8.0** (2026-12-08)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -59,6 +59,7 @@ Liquidaciones:
 - `docs/diagrams/flujo-acreditacion.mmd`
 - `docs/diagrams/flujo-archivo-acreditacion.mmd`
 - `docs/diagrams/flujo-orden-pago.mmd`
+- `docs/diagrams/flujo-recibo.mmd`
 - `docs/diagrams/flujo-catalogos-liquidacion.mmd`
 - `docs/diagrams/flujo-etec-antiguedad.mmd`
 - `docs/diagrams/flujo-etec-cargo-puntos.mmd`
@@ -113,6 +114,8 @@ La documentación y los diagramas se generan automáticamente en cada push a la 
 - Procesamiento de acreditaciones
 - Generación asíncrona del archivo de acreditación bancaria con jobs persistentes, progreso, reintento y descarga del archivo
 - Imputación masiva de haberes: propuesta y escritura del asiento de sueldos contra tesoreria-core y regeneración de imputaciones individuales con jobs persistentes
+- Recibo de haberes con snapshot inmutable, numeración por período/tipo, hash SHA-256, código de verificación público, entrega, anulación y emisión masiva con job persistente
+- Contribuciones patronales por período con cálculo por legajo, conciliación contra el F.931 y catálogo editable (empresa emisora y traza `item_detalle` incluidas)
 - Generación de archivos AFIP SICORE y Registral (docente y no docente), con omisión informada de legajos sin datos válidos
 - Generación de reportes en PDF y Excel
 - API REST documentada con OpenAPI
@@ -193,6 +196,13 @@ es la espera entre despachos, `stale-minutes` (`15`) el heartbeat a partir del c
 `reset-on-startup` (`true`) marca como `ERROR` los `EN_PROCESO` al arrancar (desactivar en
 multi-instancia), `retencion-job-dias` (`365`) la retención de la purga diaria y
 `progreso-cada-legajos` (`25`) cada cuántos legajos se persiste el avance.
+
+Los slices de recibo, empresa, contribuciones e item detalle se habilitan con
+`app.recibo.enabled` (`HABERES_RECIBO_ENABLED`, default `true`) y se pueden apagar por entorno sin
+afectar el circuito existente. `app.recibo.lsd-v2-enabled` (`HABERES_LSDV2_ENABLED`, default `true`)
+y `app.recibo.conciliacion-tolerancia` (`HABERES_RECIBO_TOLERANCIA`, default `1.00`, en pesos)
+completan la configuración: la tolerancia se usa para conciliar el total de contribuciones contra
+el F.931 del período.
 
 
 ## Auditoría de operaciones
@@ -449,6 +459,36 @@ antes de desplegar (`ddl-auto: none`).
 Las planillas `GET /sheet/comparaImputacionSueldos/{anhoDesde}/{mesDesde}/{anhoHasta}/{mesHasta}` y
 `GET /sheet/cruceImputaciones/{anho}/{mes}` aceptan `liquidacion.general.procesar`, `consultas.*` o
 `contabilidad.*`; los endpoints de `/contable` siguen cubiertos por `contabilidad.*`.
+
+### Recibo de haberes
+- `POST /api/haberes/core/recibo/{anho}/{mes}/emitir/{legajoId}` - Emite el recibo del legajo/período con body opcional `{tipo}` (`MENSUAL`, `SAC`, `VACACIONES`, `AJUSTE`; default `MENSUAL`). Arma un snapshot inmutable de cuatro secciones, lo numera (`R-AAAAMM-TIPO-NNNNN`), calcula el hash SHA-256 y el código de verificación y responde `201`; falla con `400` si falta la liquidación, los items o la empresa emisora
+- `GET /api/haberes/core/recibo/{reciboId}` y `GET /recibo/{reciboId}/contenido` - Recibo y su contenido desde el snapshot
+- `GET /api/haberes/core/recibo/{anho}/{mes}/legajo/{legajoId}` y `GET /recibo/periodo/{anho}/{mes}` - Recibos del legajo o del período
+- `POST /api/haberes/core/recibo/{reciboId}/entrega` - Registra la entrega con body opcional `{medio}` (default `PORTAL`) e IP
+- `POST /api/haberes/core/recibo/{reciboId}/anular` - Anula el recibo (`ANULADO`) con body opcional `{motivo}` y registra el evento con la IP
+- `GET /api/haberes/core/recibo/verificar/{codigo}` - Verificación autenticada por código
+- `GET /api/haberes/core/recibo/publico/{codigo}`, `GET /recibo/publico/{codigo}/recibo` y `POST /recibo/publico/{codigo}/evento` - Verificación y descarga públicas sin token ni permisos; sólo exponen número, período, tipo, estado y hash, y registran `VISUALIZADO`/`DESCARGADO`
+- `POST /api/haberes/core/recibo/lote/{anho}/{mes}` - Crea el job de emisión masiva con body opcional `{tipo, legajoIds}` (sin `legajoIds` toma los legajos liquidados del período) y responde `202`
+- `POST /api/haberes/core/recibo/lote/{jobId}/reintentar` - Vuelve a `PENDIENTE` los items con error (`202`)
+- `GET /api/haberes/core/recibo/lote/{jobId}`, `/items` y `/recibos` - Estado del job (`PENDIENTE`, `PROCESANDO`, `COMPLETADO`, `COMPLETADO_CON_ERRORES`), items por legajo y recibos generados
+
+Cada emisión, entrega, anulación, visualización o descarga queda en `recibo_evento` con fecha, IP y
+detalle. Los recibos ya emitidos del mismo tipo se reutilizan como `EXISTENTE` al repetir el lote, y
+un error de un legajo no aborta el resto. Aplicar `sql/038_recibo.sql` y `sql/039_recibo_lote.sql`
+antes de desplegar (`ddl-auto: none`).
+
+- `GET /api/haberes/core/empresa/actual`, `GET /empresa/{empresaId}`, `POST /empresa` y `PUT /empresa/{empresaId}` - Datos del empleador que emite el recibo (razón social, CUIT, domicilio, localidad, logo y certificado); el CUIT se normaliza a 11 dígitos y es único
+- `GET`/`PUT /api/haberes/core/contribucion/{anho}/{mes}` - Consulta y reemplazo del catálogo de contribuciones del período (código, nombre, base AFIP `1`/`4`/`5`/`8`/`9`/`10` o importe fijo, tasa, tipo, rubro, orden y activo)
+- `POST /api/haberes/core/contribucion/{anho}/{mes}/validar` - Valida las filas sin persistirlas; `POST .../seed` siembra desde `control` y `POST .../copiar` copia el mes anterior; ambos piden confirmación si el período ya tiene filas
+- `POST /api/haberes/core/contribucion/{anho}/{mes}/calcular` y `POST .../conciliar` - Cálculo por legajo (body opcional `{legajoIds}`; vacío = todos los liquidados) y conciliación contra el F.931 con estado `OK`/`DIFERENCIA`/`SIN_F931` y la tolerancia configurada
+- `GET /api/haberes/core/item-detalle/{anho}/{mes}/legajo/{legajoId}` - Traza de cálculo por concepto (cantidad, unidad, base, porcentaje y origen)
+- `POST /api/haberes/core/item-detalle/{anho}/{mes}/legajo/{legajoId}` y `POST /item-detalle/{anho}/{mes}` con `{legajoIds}` - Regenera la traza desde items, cargos y control
+
+Aplicar `sql/035_empresa.sql`, `sql/036_control_contribucion.sql` y `sql/037_item_detalle.sql` antes de
+desplegar (`ddl-auto: none`). Los endpoints de `/empresa` usan `contabilidad.empresa.*`; los de
+`/contribucion` usan `contabilidad.contribucion.*` (y `/item-detalle` acepta además `liquidacion.*`);
+los de `/recibo` usan `consultas.recibo.*`, `liquidacion.recibo.*` o `contabilidad.*`, y
+`/recibo/publico/**` queda exento de token y permisos.
 
 ### Novedades (carga masiva y transferencia)
 - `POST /api/haberes/core/novedadfile/upload/{anho}/{mes}/{stepByStep}` - Carga la planilla Excel a la tabla de pendientes
