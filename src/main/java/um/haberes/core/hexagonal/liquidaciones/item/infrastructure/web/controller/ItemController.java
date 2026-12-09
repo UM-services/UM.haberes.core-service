@@ -111,12 +111,6 @@ public class ItemController {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
-    @GetMapping("/onlyETEC/{legajoId}/{anho}/{mes}")
-    public ResponseEntity<Boolean> onlyETEC(@PathVariable Long legajoId, @PathVariable Integer anho,
-            @PathVariable Integer mes) {
-        return ResponseEntity.ok(service.onlyETEC(legajoId, anho, mes));
-    }
-
     private List<ItemResponse> toResponseList(List<Item> items) {
         return items.stream()
                 .map(itemDtoMapper::toResponse)

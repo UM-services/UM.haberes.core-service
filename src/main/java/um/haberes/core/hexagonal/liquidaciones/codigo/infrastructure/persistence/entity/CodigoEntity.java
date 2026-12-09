@@ -31,8 +31,6 @@ public class CodigoEntity extends AuditableEntity {
 
     private Byte transferible = 0;
 
-    private Byte incluidoEtec = 0;
-
     private Long afipConceptoSueldoIdPrimerSemestre = null;
 
     private Long afipConceptoSueldoIdSegundoSemestre = null;

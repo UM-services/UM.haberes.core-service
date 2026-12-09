@@ -849,14 +849,14 @@ public class MakeLiquidacionService {
 
     private void addItem(Long legajoId, Integer anho, Integer mes, Integer codigoId, BigDecimal importe, LiquidacionState state) {
         log.debug("Processing MakeLiquidacionService.addItem");
-        Item item = state.getItems().computeIfAbsent(codigoId, k -> new Item(null, legajoId, anho, mes, k, state.getCodigos().get(k).getNombre(), BigDecimal.ZERO, null, null, null));
+        Item item = state.getItems().computeIfAbsent(codigoId, k -> new Item(null, legajoId, anho, mes, k, state.getCodigos().get(k).getNombre(), BigDecimal.ZERO, null, null));
         item.setImporte(item.getImporte().add(importe).setScale(2, RoundingMode.HALF_UP));
         log.debug("ItemEntity -> {}", item.jsonify());
     }
 
     private void setItem(Long legajoId, Integer anho, Integer mes, Integer codigoId, BigDecimal importe, LiquidacionState state) {
         log.debug("Processing MakeLiquidacionService.setItem");
-        Item item = state.getItems().computeIfAbsent(codigoId, k -> new Item(null, legajoId, anho, mes, k, state.getCodigos().get(k).getNombre(), BigDecimal.ZERO, null, null, null));
+        Item item = state.getItems().computeIfAbsent(codigoId, k -> new Item(null, legajoId, anho, mes, k, state.getCodigos().get(k).getNombre(), BigDecimal.ZERO, null, null));
         item.setImporte(importe.setScale(2, RoundingMode.HALF_UP));
         log.debug("Item -> {}", item.jsonify());
     }
@@ -962,7 +962,11 @@ public class MakeLiquidacionService {
                 && horasEtec.compareTo(horasOtras) > 0;
     }
 
-    public boolean evaluateOnlyETEC(LiquidacionState state) {
+    /**
+     * ETEC a los efectos del tipo de empresa 7 del LSD y de las contribuciones: el legajo tiene
+     * jubilación secundaria (código 70) y no tiene básico de otras facultades.
+     */
+    public boolean evaluateEtec(LiquidacionState state) {
         boolean hasCargoClaseInFacultades = false;
         for (CargoClaseDetalleEntity detalle : state.getCargoClases()) {
             if (detalle.getFacultadId() != 6) {
@@ -971,8 +975,9 @@ public class MakeLiquidacionService {
         }
         Map<Integer, Item> items = state.getItems();
         boolean hasBasico = hasCargoClaseInFacultades && items.containsKey(CODIGO_BASICO) && items.get(CODIGO_BASICO).getImporte().compareTo(BigDecimal.ZERO) != 0;
-        boolean hasETEC = items.containsKey(CODIGO_AGUINALDO_ETEC) && items.get(CODIGO_AGUINALDO_ETEC).getImporte().compareTo(BigDecimal.ZERO) != 0;
-        return hasETEC && !hasBasico;
+        boolean hasEtec = items.containsKey(CODIGO_JUBILACION_SECUNDARIO)
+                && items.get(CODIGO_JUBILACION_SECUNDARIO).getImporte().compareTo(BigDecimal.ZERO) != 0;
+        return hasEtec && !hasBasico;
     }
 
 }

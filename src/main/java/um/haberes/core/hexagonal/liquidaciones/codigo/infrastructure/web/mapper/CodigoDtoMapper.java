@@ -34,9 +34,6 @@ public class CodigoDtoMapper {
         if (request.getTransferible() != null) {
             builder.transferible(request.getTransferible());
         }
-        if (request.getIncluidoEtec() != null) {
-            builder.incluidoEtec(request.getIncluidoEtec());
-        }
         builder.afipConceptoSueldoIdPrimerSemestre(request.getAfipConceptoSueldoIdPrimerSemestre());
         builder.afipConceptoSueldoIdSegundoSemestre(request.getAfipConceptoSueldoIdSegundoSemestre());
         return builder.build();
@@ -52,7 +49,6 @@ public class CodigoDtoMapper {
                 .docente(domain.getDocente())
                 .noDocente(domain.getNoDocente())
                 .transferible(domain.getTransferible())
-                .incluidoEtec(domain.getIncluidoEtec())
                 .afipConceptoSueldoIdPrimerSemestre(domain.getAfipConceptoSueldoIdPrimerSemestre())
                 .afipConceptoSueldoIdSegundoSemestre(domain.getAfipConceptoSueldoIdSegundoSemestre())
                 .afipConceptoSueldoPrimerSemestre(

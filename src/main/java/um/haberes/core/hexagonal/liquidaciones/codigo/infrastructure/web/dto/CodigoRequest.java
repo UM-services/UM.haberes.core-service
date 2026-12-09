@@ -25,8 +25,6 @@ public class CodigoRequest {
 
     private Byte transferible;
 
-    private Byte incluidoEtec;
-
     private Long afipConceptoSueldoIdPrimerSemestre;
 
     private Long afipConceptoSueldoIdSegundoSemestre;
