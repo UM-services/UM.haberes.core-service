@@ -11,7 +11,6 @@ sequenceDiagram
     participant LCtrl as LegajoControlService
     participant Items as ItemService
     participant Nov as NovedadService
-    participant Cod as CodigoService / CodigoGrupoService
     participant Layout as SijpLayout
     participant Legacy as MakeLiquidacionService
     participant FS as path.files
@@ -36,8 +35,7 @@ sequenceDiagram
     Items-->>UC: ítems del período sin N+1
     UC->>Nov: findAllByCodigo(18, anho, mes)
     Nov-->>UC: días no trabajados
-    UC->>Cod: códigos remunerativos e incluidoEtec
-    Cod-->>UC: clasificación onlyETEC
+    UC->>UC: aplica ETEC si el legajo tiene código 70 > 0
     UC->>UC: calcular los 60 campos (96/97/3/51, topes, piso, coeficiente 6/12 y detracción)
     UC->>Layout: render(registro)
     Layout-->>UC: línea de 499 caracteres

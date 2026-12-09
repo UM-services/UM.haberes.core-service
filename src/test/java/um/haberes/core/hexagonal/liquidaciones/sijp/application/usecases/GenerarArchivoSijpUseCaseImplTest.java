@@ -19,8 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import um.haberes.core.hexagonal.liquidaciones.codigo.application.service.CodigoService;
-import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
 import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
 import um.haberes.core.hexagonal.liquidaciones.novedad.application.service.NovedadService;
@@ -31,10 +29,8 @@ import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.ArchivoSijp;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.VarianteSijp;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.layout.SijpLayout;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.haberes.core.model.CodigoGrupoEntity;
 import um.haberes.core.model.ControlEntity;
 import um.haberes.core.model.LegajoControlEntity;
-import um.haberes.core.service.CodigoGrupoService;
 import um.haberes.core.service.ControlService;
 import um.haberes.core.service.LegajoControlService;
 
@@ -59,12 +55,6 @@ class GenerarArchivoSijpUseCaseImplTest {
     @Mock
     private NovedadService novedadService;
 
-    @Mock
-    private CodigoService codigoService;
-
-    @Mock
-    private CodigoGrupoService codigoGrupoService;
-
     @InjectMocks
     private GenerarArchivoSijpUseCaseImpl useCase;
 
@@ -82,8 +72,6 @@ class GenerarArchivoSijpUseCaseImplTest {
         when(legajoControlService.findAllLiquidadoByPeriodo(ANHO, MES)).thenReturn(List.of(legajo));
         when(itemService.getItemsByPeriodo(ANHO, MES)).thenReturn(itemsNormales());
         when(novedadService.findAllByCodigo(18, ANHO, MES)).thenReturn(List.of());
-        when(codigoService.findAll()).thenReturn(codigos((byte) 1));
-        when(codigoGrupoService.findAllByRemunerativo((byte) 1)).thenReturn(gruposRemunerativos());
     }
 
     @Test
@@ -123,8 +111,6 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void laVarianteEtecDescuentaElAporteSolidarioDelBruto() {
-        when(codigoService.findAll()).thenReturn(codigos((byte) 0));
-
         ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.ETEC);
 
         assertThat(archivo.getNombreArchivo()).isEqualTo("sijp-2026-11-etec.txt");
@@ -141,8 +127,8 @@ class GenerarArchivoSijpUseCaseImplTest {
     }
 
     @Test
-    void aplicaLosAjustesEtecAlLegajoOnlyEtec() {
-        when(codigoService.findAll()).thenReturn(codigos((byte) 1));
+    void aplicaLosAjustesEtecAlLegajoConJubilacionSecundaria() {
+        when(itemService.getItemsByPeriodo(ANHO, MES)).thenReturn(itemsConJubilacionSecundaria());
 
         ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.ETEC);
 
@@ -157,15 +143,25 @@ class GenerarArchivoSijpUseCaseImplTest {
     }
 
     @Test
-    void enEtecSinOnlyEtecMantieneElTipoDeEmpleadoNormal() {
-        when(codigoService.findAll()).thenReturn(codigos((byte) 0));
-
+    void enEtecSinJubilacionSecundariaMantieneElTipoDeEmpleadoNormal() {
         ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.ETEC);
 
         String linea = linea(archivo);
         assertThat(campo(linea, 49, 3)).isEqualTo("001");
         assertThat(campo(linea, 237, 1)).isEqualTo("1");
         assertThat(campo(linea, 342, 12)).isEqualTo("        0,00");
+    }
+
+    @Test
+    void enEtecConCodigo29SinJubilacionSecundariaMantieneElTipoDeEmpleadoNormal() {
+        when(itemService.getItemsByPeriodo(ANHO, MES)).thenReturn(List.of(
+                item(96, "100000"), item(97, "10000"), item(3, "8000"), item(51, "2000"), item(29, "5000")));
+
+        ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.ETEC);
+
+        String linea = linea(archivo);
+        assertThat(campo(linea, 49, 3)).isEqualTo("001");
+        assertThat(campo(linea, 237, 1)).isEqualTo("1");
     }
 
     @Test
@@ -179,8 +175,6 @@ class GenerarArchivoSijpUseCaseImplTest {
         when(itemService.getItemsByPeriodo(2026, 12)).thenReturn(List.of(
                 item(96, "200000"), item(97, "0"), item(3, "0"), item(51, "0")));
         when(novedadService.findAllByCodigo(18, 2026, 12)).thenReturn(List.of());
-        when(codigoService.findAll()).thenReturn(codigos((byte) 1));
-        when(codigoGrupoService.findAllByRemunerativo((byte) 1)).thenReturn(List.of());
 
         ArchivoSijp archivo = useCase.generar(2026, 12, VarianteSijp.NORMAL);
 
@@ -296,6 +290,11 @@ class GenerarArchivoSijpUseCaseImplTest {
         return List.of(item(96, "100000"), item(97, "10000"), item(3, "8000"), item(51, "2000"));
     }
 
+    private List<Item> itemsConJubilacionSecundaria() {
+        return List.of(item(96, "100000"), item(97, "10000"), item(3, "8000"), item(51, "2000"),
+                item(70, "2000"));
+    }
+
     private Item item(int codigoId, String importe) {
         return Item.builder()
                 .legajoId(LEGAJO)
@@ -314,25 +313,6 @@ class GenerarArchivoSijpUseCaseImplTest {
                 .codigoId(18)
                 .importe(importe)
                 .build();
-    }
-
-    private List<Codigo> codigos(byte incluidoEtec) {
-        return List.of(
-                Codigo.builder().codigoId(96).incluidoEtec(incluidoEtec).build(),
-                Codigo.builder().codigoId(97).incluidoEtec(incluidoEtec).build(),
-                Codigo.builder().codigoId(3).incluidoEtec(incluidoEtec).build(),
-                Codigo.builder().codigoId(51).incluidoEtec(incluidoEtec).build());
-    }
-
-    private List<CodigoGrupoEntity> gruposRemunerativos() {
-        return List.of(grupo(96), grupo(97), grupo(3), grupo(51));
-    }
-
-    private CodigoGrupoEntity grupo(Integer codigoId) {
-        CodigoGrupoEntity grupo = new CodigoGrupoEntity();
-        grupo.setCodigoId(codigoId);
-        grupo.setRemunerativo((byte) 1);
-        return grupo;
     }
 
 }

@@ -211,7 +211,7 @@ public class AfipContextService {
         afipTipoEmpleado = 1;
 
         afipTipoEmpresa = 1;
-        if (makeLiquidacionService.evaluateOnlyETEC(state)) {
+        if (makeLiquidacionService.evaluateEtec(state)) {
             afipTipoEmpresa = 7;
         }
 

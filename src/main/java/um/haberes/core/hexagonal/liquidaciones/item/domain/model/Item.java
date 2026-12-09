@@ -34,8 +34,6 @@ public class Item implements Jsonifyable {
     @Builder.Default
     private BigDecimal importe = BigDecimal.ZERO;
 
-    private Byte codigoIncluidoEtec;
-
     private Codigo codigo;
 
     private Persona persona;

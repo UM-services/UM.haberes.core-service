@@ -4,15 +4,11 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.liquidaciones.codigo.application.service.CodigoService;
-import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
 import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
 import um.haberes.core.hexagonal.liquidaciones.novedad.application.service.NovedadService;
@@ -25,10 +21,8 @@ import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.VarianteSijp;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.layout.SijpLayout;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.in.GenerarArchivoSijpUseCase;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.haberes.core.model.CodigoGrupoEntity;
 import um.haberes.core.model.ControlEntity;
 import um.haberes.core.model.LegajoControlEntity;
-import um.haberes.core.service.CodigoGrupoService;
 import um.haberes.core.service.ControlService;
 import um.haberes.core.service.LegajoControlService;
 
@@ -51,6 +45,7 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
     private static final int CODIGO_SAC = 3;
     private static final int CODIGO_INCREMENTO_SALARIAL = 51;
     private static final int CODIGO_NOVEDAD_DIAS_NO_TRABAJADOS = 18;
+    private static final int CODIGO_JUBILACION_SECUNDARIO = 70;
 
     private static final int TIPO_EMPLEADO_NORMAL = 1;
     private static final int TIPO_EMPLEADO_ETEC = 7;
@@ -61,15 +56,10 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
     private static final String PROVINCIA_LOCALIDAD = "Mendoza-Gran Mendoza";
     private static final int MAX_LEGAJOS_EN_MENSAJE = 20;
 
-    private static final byte REMUNERATIVO = (byte) 1;
-    private static final byte INCLUIDO_ETEC_NO = (byte) 0;
-
     private final LegajoControlService legajoControlService;
     private final ControlService controlService;
     private final ItemService itemService;
     private final NovedadService novedadService;
-    private final CodigoService codigoService;
-    private final CodigoGrupoService codigoGrupoService;
 
     @Override
     public ArchivoSijp generar(Integer anho, Integer mes, VarianteSijp variante) {
@@ -90,17 +80,15 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
 
         Map<Long, Map<Integer, BigDecimal>> importesPorLegajo = importesPorLegajo(anho, mes);
         Map<Long, BigDecimal> novedades = novedadesDiasNoTrabajados(anho, mes);
-        Set<Integer> codigosRemunerativos = codigosRemunerativos();
-        Map<Integer, Byte> incluidoEtecPorCodigo = incluidoEtecPorCodigo();
         BigDecimal coeficiente = coeficiente(control);
 
         StringBuilder contenido = new StringBuilder(legajos.size() * (SijpLayout.LONGITUD_LINEA + 2));
         for (LegajoControlEntity legajo : legajos) {
             Long legajoId = legajo.getLegajoId();
             Map<Integer, BigDecimal> importes = importesPorLegajo.getOrDefault(legajoId, Map.of());
-            boolean onlyEtec = esOnlyEtec(importes.keySet(), codigosRemunerativos, incluidoEtecPorCodigo);
+            boolean aplicaEtec = tieneJubilacionSecundario(importes);
             RegistroSijp registro = construirRegistro(legajo.getPersona(), importes,
-                    novedades.getOrDefault(legajoId, BigDecimal.ZERO), onlyEtec, coeficiente, control,
+                    novedades.getOrDefault(legajoId, BigDecimal.ZERO), aplicaEtec, coeficiente, control,
                     varianteSegura);
             contenido.append(SijpLayout.render(registro)).append(SijpLayout.FIN_LINEA);
         }
@@ -164,27 +152,9 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
         return resultado;
     }
 
-    private Set<Integer> codigosRemunerativos() {
-        return codigoGrupoService.findAllByRemunerativo(REMUNERATIVO).stream()
-                .map(CodigoGrupoEntity::getCodigoId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-    }
-
-    private Map<Integer, Byte> incluidoEtecPorCodigo() {
-        return codigoService.findAll().stream()
-                .filter(codigo -> codigo.getCodigoId() != null)
-                .collect(Collectors.toMap(Codigo::getCodigoId,
-                        codigo -> codigo.getIncluidoEtec() == null ? (byte) 1 : codigo.getIncluidoEtec(),
-                        (primero, segundo) -> primero));
-    }
-
-    private boolean esOnlyEtec(Set<Integer> codigosDelLegajo, Set<Integer> codigosRemunerativos,
-            Map<Integer, Byte> incluidoEtecPorCodigo) {
-        return codigosDelLegajo.stream()
-                .filter(codigosRemunerativos::contains)
-                .noneMatch(codigoId -> Byte.valueOf(INCLUIDO_ETEC_NO)
-                        .equals(incluidoEtecPorCodigo.get(codigoId)));
+    private boolean tieneJubilacionSecundario(Map<Integer, BigDecimal> importes) {
+        return importes.getOrDefault(CODIGO_JUBILACION_SECUNDARIO, BigDecimal.ZERO)
+                .compareTo(BigDecimal.ZERO) > 0;
     }
 
     private BigDecimal coeficiente(ControlEntity control) {
@@ -193,7 +163,7 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
     }
 
     private RegistroSijp construirRegistro(PersonaEntity persona, Map<Integer, BigDecimal> items,
-            BigDecimal novedad18, boolean onlyEtec, BigDecimal coeficiente, ControlEntity control,
+            BigDecimal novedad18, boolean aplicaEtec, BigDecimal coeficiente, ControlEntity control,
             VarianteSijp variante) {
 
         boolean normal = variante == VarianteSijp.NORMAL;
@@ -263,7 +233,7 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
         int tipoEmpleado = TIPO_EMPLEADO_NORMAL;
         int actividad = valor(persona.getActividadAfip());
 
-        if (!normal && onlyEtec) {
+        if (!normal && aplicaEtec) {
             tipoEmpleado = TIPO_EMPLEADO_ETEC;
             actividad = ACTIVIDAD_ETEC;
             imponible1 = BigDecimal.ZERO;

@@ -31,9 +31,6 @@ public class CodigoMapper {
         if (domain.getTransferible() != null) {
             entity.setTransferible(domain.getTransferible());
         }
-        if (domain.getIncluidoEtec() != null) {
-            entity.setIncluidoEtec(domain.getIncluidoEtec());
-        }
         entity.setAfipConceptoSueldoIdPrimerSemestre(domain.getAfipConceptoSueldoIdPrimerSemestre());
         entity.setAfipConceptoSueldoIdSegundoSemestre(domain.getAfipConceptoSueldoIdSegundoSemestre());
         return entity;
@@ -62,9 +59,6 @@ public class CodigoMapper {
         }
         if (entity.getTransferible() != null) {
             builder.transferible(entity.getTransferible());
-        }
-        if (entity.getIncluidoEtec() != null) {
-            builder.incluidoEtec(entity.getIncluidoEtec());
         }
         return builder.build();
     }

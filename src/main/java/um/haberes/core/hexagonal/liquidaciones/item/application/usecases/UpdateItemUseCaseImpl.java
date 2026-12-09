@@ -35,9 +35,6 @@ public class UpdateItemUseCaseImpl implements UpdateItemUseCase {
             if (item.getImporte() != null) {
                 builder.importe(item.getImporte());
             }
-            if (item.getCodigoIncluidoEtec() != null) {
-                builder.codigoIncluidoEtec(item.getCodigoIncluidoEtec());
-            }
             Item saved = itemRepository.save(builder.build());
             itemVersionRepository.save(toVersion(saved));
             return saved;
