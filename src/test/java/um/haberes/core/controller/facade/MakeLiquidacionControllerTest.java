@@ -94,7 +94,6 @@ class MakeLiquidacionControllerTest {
                             "codigoId": 5,
                             "codigoNombre": "Basico",
                             "importe": 1500.25,
-                            "codigoIncluidoEtec": null,
                             "codigo": null,
                             "persona": {
                               "legajoId": 100,

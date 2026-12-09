@@ -28,9 +28,6 @@ public class Codigo {
     @Builder.Default
     private Byte transferible = 0;
 
-    @Builder.Default
-    private Byte incluidoEtec = 0;
-
     private Long afipConceptoSueldoIdPrimerSemestre;
 
     private Long afipConceptoSueldoIdSegundoSemestre;

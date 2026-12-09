@@ -51,7 +51,6 @@ public class ItemMapper {
                 .anho(entity.getAnho())
                 .mes(entity.getMes())
                 .codigoId(entity.getCodigoId())
-                .codigoIncluidoEtec(entity.getCodigo() != null ? entity.getCodigo().getIncluidoEtec() : null)
                 .persona(personaMapper.toDomain(entity.getPersona()));
         if (entity.getCodigo() != null) {
             builder.codigo(toDomainCodigo(entity.getCodigo()));
@@ -88,9 +87,6 @@ public class ItemMapper {
         }
         if (entity.getTransferible() != null) {
             builder.transferible(entity.getTransferible());
-        }
-        if (entity.getIncluidoEtec() != null) {
-            builder.incluidoEtec(entity.getIncluidoEtec());
         }
         return builder.build();
     }
