@@ -231,13 +231,4 @@ class ItemControllerTest {
                 .andExpect(status().isNoContent());
     }
 
-    @Test
-    void onlyETEC_returnsOkWithBoolean() throws Exception {
-        when(service.onlyETEC(123L, 2024, 6)).thenReturn(Boolean.TRUE);
-
-        mockMvc.perform(get("/api/haberes/core/item/onlyETEC/{legajoId}/{anho}/{mes}", 123, 2024, 6))
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(content().string("true"));
-    }
 }

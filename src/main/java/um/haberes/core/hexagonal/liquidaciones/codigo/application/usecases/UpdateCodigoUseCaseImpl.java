@@ -22,7 +22,6 @@ public class UpdateCodigoUseCaseImpl implements UpdateCodigoUseCase {
             codigo.setDocente(newCodigo.getDocente());
             codigo.setNoDocente(newCodigo.getNoDocente());
             codigo.setTransferible(newCodigo.getTransferible());
-            codigo.setIncluidoEtec(newCodigo.getIncluidoEtec());
             codigo.setAfipConceptoSueldoIdPrimerSemestre(newCodigo.getAfipConceptoSueldoIdPrimerSemestre());
             codigo.setAfipConceptoSueldoIdSegundoSemestre(newCodigo.getAfipConceptoSueldoIdSegundoSemestre());
             return codigoRepository.save(codigo);

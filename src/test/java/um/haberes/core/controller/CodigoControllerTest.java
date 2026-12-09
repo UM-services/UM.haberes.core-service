@@ -64,7 +64,6 @@ class CodigoControllerTest {
         codigo.setDocente((byte) 1);
         codigo.setNoDocente((byte) 1);
         codigo.setTransferible((byte) 0);
-        codigo.setIncluidoEtec((byte) 1);
         codigo.setAfipConceptoSueldoIdPrimerSemestre(11L);
         codigo.setAfipConceptoSueldoIdSegundoSemestre(12L);
         return codigo;
@@ -77,7 +76,6 @@ class CodigoControllerTest {
                 .docente((byte) 1)
                 .noDocente((byte) 1)
                 .transferible((byte) 0)
-                .incluidoEtec((byte) 1)
                 .afipConceptoSueldoIdPrimerSemestre(11L)
                 .afipConceptoSueldoIdSegundoSemestre(12L)
                 .build();
@@ -91,7 +89,6 @@ class CodigoControllerTest {
                   "docente": 1,
                   "noDocente": 1,
                   "transferible": 0,
-                  "incluidoEtec": 1,
                   "afipConceptoSueldoIdPrimerSemestre": 11,
                   "afipConceptoSueldoIdSegundoSemestre": 12,
                   "afipConceptoSueldoPrimerSemestre": null,

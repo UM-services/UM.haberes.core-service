@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**3.8.0** (2026-12-08)
+**4.0.0** (2026-12-08)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -387,6 +387,14 @@ la liquidación sigue existiendo, el legajo queda `FALLIDO` con motivo `ERROR`. 
 ### Seguridad social (SIJP)
 - `GET /api/haberes/core/sijp/{anho}/{mes}/{variante}` - Genera el archivo SIJP del período (`variante`: `normal` o `etec`). Devuelve el `.txt` en Base64 (registros de 499 caracteres, CRLF y windows-1252), la cantidad de registros y las listas `omitidos`/`advertencias` (vacías: hoy la generación bloquea en lugar de omitir); responde `400` si la variante no es `normal`/`etec`, `404` si el período no tiene control y `422` si no hay legajos liquidados o alguno no tiene persona/CUIL de 11 dígitos
 - `GET /api/haberes/core/makeLiquidacion/generateSIJP/{anho}/{mes}` - Alias legado de la variante normal; escribe `sijp-<anho>-<mes>.txt` en `path.files`
+
+La variante `etec` aplica el tratamiento ETEC (`tipoEmpleado 7`, actividad `38`, imponibles 1 y 3
+en cero, imponibles 6 y 7 = imponible 2, detracción e incremento en cero) a los legajos con
+**jubilación secundaria (código 70)** con importe positivo. El mismo código 70, junto con la
+ausencia de básico de otras facultades, define el tipo de empresa 7 del Libro de Sueldos Digital
+y la base de contribuciones (`MakeLiquidacionService.evaluateEtec`). El endpoint `/item/onlyETEC`
+y el flag `codigo.incluido_etec` se retiraron; aplicar `sql/040_drop_codigo_incluido_etec.sql`
+con el core detenido o después de desplegar esta versión.
 
 ### AFIP, SAC y planilla No Docentes
 - `GET /api/haberes/core/afip/{variante}/{anho}/{mes}` - Genera un archivo AFIP del período (`variante`: `sicore`, `registral-docente` o `registral-no-docente`). Devuelve el `.txt` en Base64 (windows-1252, CRLF), la cantidad de registros y las listas `omitidos`/`advertencias`; los legajos sin persona, sin CUIL de 11 dígitos o sin actividad se omiten y se informan

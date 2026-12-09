@@ -17,9 +17,6 @@ sequenceDiagram
     Adapt->>DB: SELECT item
     Usuario->>ItemCtrl: PUT /item/ (saveall de items)
     ItemCtrl->>ItemSvc: saveAllItems(items)
-    Usuario->>ItemCtrl: GET /item/onlyETEC/{legajoId}/{anho}/{mes}
-    ItemCtrl->>ItemSvc: onlyETEC(legajoId, anho, mes)
-    ItemSvc->>Adapt: verificar ítems ETEC (CheckItemsOnlyEtecUseCase)
     Usuario->>ItemCtrl: DELETE /item/legajo/{legajoId}/{anho}/{mes}/deleteallbyzero
     ItemCtrl->>ItemSvc: deleteAllByZero(...) (elimina items con importe cero)
 

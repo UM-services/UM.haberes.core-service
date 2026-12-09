@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.item.application.exception.ItemException;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.CheckItemsOnlyEtecUseCase;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.CreateItemUseCase;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.DeleteItemsByLegajoUseCase;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.DeleteItemsByPeriodoUseCase;
@@ -39,7 +38,6 @@ public class ItemService {
     private final DeleteItemsByPeriodoUseCase deleteItemsByPeriodoUseCase;
     private final DeleteItemsByLegajoUseCase deleteItemsByLegajoUseCase;
     private final DeleteZeroItemsByLegajoUseCase deleteZeroItemsByLegajoUseCase;
-    private final CheckItemsOnlyEtecUseCase checkItemsOnlyEtecUseCase;
 
     public List<Item> getItemsByCodigo(Integer codigoId, Integer anho, Integer mes) {
         return getItemsByCodigoUseCase.getItemsByCodigo(codigoId, anho, mes);
@@ -97,9 +95,5 @@ public class ItemService {
 
     public void deleteAllByZero(Long legajoId, Integer anho, Integer mes) {
         deleteZeroItemsByLegajoUseCase.deleteZeroItemsByLegajo(legajoId, anho, mes);
-    }
-
-    public boolean onlyETEC(Long legajoId, Integer anho, Integer mes) {
-        return checkItemsOnlyEtecUseCase.checkItemsOnlyEtec(legajoId, anho, mes);
     }
 }
