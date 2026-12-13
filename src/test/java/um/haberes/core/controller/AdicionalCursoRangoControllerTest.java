@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -95,7 +99,7 @@ class AdicionalCursoRangoControllerTest {
 
     @Test
     void add_returnsOkWithSavedRango() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleAdicionalCursoRango());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleAdicionalCursoRango());
         when(service.add(any(AdicionalCursoRangoEntity.class))).thenReturn(sampleAdicionalCursoRango());
 
         mockMvc.perform(post("/api/haberes/core/adicionalCursoRango/")

@@ -17,7 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import um.haberes.core.hexagonal.configuracion.empresa.application.service.EmpresaService;
 import um.haberes.core.hexagonal.configuracion.empresa.domain.model.Empresa;

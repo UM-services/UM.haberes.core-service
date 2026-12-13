@@ -1,6 +1,10 @@
 package um.haberes.core.hexagonal.geografica.infrastructure.web.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -78,7 +82,7 @@ class GeograficaControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/geografica")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(sampleRequest())))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleRequest())))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json(expectedResponseJson, JsonCompareMode.STRICT));
@@ -128,7 +132,7 @@ class GeograficaControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/geografica/ids")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(List.of(1))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(1))))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("[" + expectedResponseJson + "]", JsonCompareMode.STRICT));
@@ -140,7 +144,7 @@ class GeograficaControllerTest {
 
         mockMvc.perform(put("/api/haberes/core/geografica/{id}", 1)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(sampleRequest())))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleRequest())))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json(expectedResponseJson, JsonCompareMode.STRICT));
@@ -153,7 +157,7 @@ class GeograficaControllerTest {
 
         mockMvc.perform(put("/api/haberes/core/geografica/{id}", 99)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(sampleRequest())))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleRequest())))
                 .andExpect(status().isNotFound());
     }
 

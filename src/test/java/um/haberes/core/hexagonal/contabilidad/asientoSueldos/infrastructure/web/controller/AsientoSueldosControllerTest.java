@@ -1,5 +1,9 @@
 package um.haberes.core.hexagonal.contabilidad.asientoSueldos.infrastructure.web.controller;
 
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -23,8 +27,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.application.service.AsientoSueldosJobService;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.AsientoSueldosJob;
@@ -59,12 +61,12 @@ class AsientoSueldosControllerTest {
     AsientoSueldosController controller;
 
     private MockMvc mockMvc;
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final JsonMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(
+                .setMessageConverters(new org.springframework.http.converter.json.JacksonJsonHttpMessageConverter(
                         objectMapper))
                 .build();
     }

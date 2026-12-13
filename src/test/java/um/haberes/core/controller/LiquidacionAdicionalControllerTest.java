@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -120,7 +124,7 @@ class LiquidacionAdicionalControllerTest {
     void add_returnsOkWithSavedLiquidacionAdicional() throws Exception {
         when(service.add(any(LiquidacionAdicionalEntity.class))).thenReturn(sampleLiquidacionAdicional());
 
-        String body = new ObjectMapper().writeValueAsString(sampleLiquidacionAdicional());
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleLiquidacionAdicional());
 
         mockMvc.perform(post("/api/haberes/core/liquidacion-adicional/")
                         .contentType(MediaType.APPLICATION_JSON)

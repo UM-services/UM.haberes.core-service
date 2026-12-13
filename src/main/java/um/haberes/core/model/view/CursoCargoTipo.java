@@ -53,7 +53,7 @@ public class CursoCargoTipo extends AuditableEntity {
 
     private Long cursoCargoNovedadId = null;
 
-    private Byte aCargo = null;
+        private Byte aCargo = null;
 
     @OneToOne
     @JoinColumn(name = "cursoId", insertable = false, updatable = false)

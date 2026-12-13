@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -143,7 +147,7 @@ class ActividadControllerTest {
 
     @Test
     void add_returnsOkWithSavedActividad() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleActividad());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleActividad());
         when(service.add(any(ActividadEntity.class))).thenReturn(sampleActividad());
 
         mockMvc.perform(post("/api/haberes/core/actividad/")
@@ -156,7 +160,7 @@ class ActividadControllerTest {
 
     @Test
     void update_returnsOkWithUpdatedActividad() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleActividad());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleActividad());
         when(service.update(any(ActividadEntity.class), eq(1L))).thenReturn(sampleActividad());
 
         mockMvc.perform(put("/api/haberes/core/actividad/{actividadId}", 1)

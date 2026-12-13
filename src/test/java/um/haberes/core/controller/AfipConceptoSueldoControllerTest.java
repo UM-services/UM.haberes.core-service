@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -88,7 +92,7 @@ class AfipConceptoSueldoControllerTest {
     @Test
     void findAllByAsignadoAndConditions_returnsOkWithListOfSearchResults() throws Exception {
         List<String> conditions = List.of("retribuciones", "3");
-        String requestJson = new ObjectMapper().writeValueAsString(conditions);
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(conditions);
         when(service.findAllByAsignadoAndConditions(conditions)).thenReturn(List.of(sampleAfipConceptoSueldoSearch()));
 
         mockMvc.perform(post("/api/haberes/core/afipConceptoSueldo/search")

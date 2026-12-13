@@ -24,7 +24,7 @@ public class CargoTipoEntity extends AuditableEntity {
     @Id
     private Integer cargoTipoId = null;
 
-    private Byte aCargo = 0;
+        private Byte aCargo = 0;
 
     private String nombre = "";
 
