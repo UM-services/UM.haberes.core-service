@@ -1,6 +1,10 @@
 package um.haberes.core.controller.facade;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,7 +37,7 @@ class ToolControllerTest {
     void mailvalidate_withValidMail_returnsOkWithTrue() throws Exception {
         mockMvc.perform(post("/api/haberes/core/tool/mailvalidate")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(List.of("test@example.com"))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of("test@example.com"))))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().string("true"));
@@ -43,7 +47,7 @@ class ToolControllerTest {
     void mailvalidate_withInvalidMail_returnsOkWithFalse() throws Exception {
         mockMvc.perform(post("/api/haberes/core/tool/mailvalidate")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(List.of("invalid-mail"))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of("invalid-mail"))))
                 .andExpect(status().isOk())
                 .andExpect(content().string("false"));
     }

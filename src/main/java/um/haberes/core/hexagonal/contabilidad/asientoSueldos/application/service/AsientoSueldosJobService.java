@@ -1,5 +1,7 @@
 package um.haberes.core.hexagonal.contabilidad.asientoSueldos.application.service;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -9,9 +11,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +38,7 @@ import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.As
 public class AsientoSueldosJobService implements AsientoSueldosJobUseCase {
 
     private static final String JOB_EN_CURSO = "JOB_EN_CURSO";
-    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final JsonMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     private final AsientoSueldosJobRepository repository;
     private final AsientoSueldosJobProperties properties;
@@ -190,7 +192,7 @@ public class AsientoSueldosJobService implements AsientoSueldosJobUseCase {
         try {
             return JSON.readValue(job.getErroresJson(), new TypeReference<List<ErrorAsientoSueldos>>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("No se pudieron leer los errores del job {}: {}", jobId, e.getMessage());
             return List.of();
         }
@@ -204,7 +206,7 @@ public class AsientoSueldosJobService implements AsientoSueldosJobUseCase {
     private static String serializar(List<ErrorAsientoSueldos> errores) {
         try {
             return JSON.writeValueAsString(errores == null ? List.of() : errores);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new AsientoSueldosException(Codigo.JOB_ESTADO, "No se pudieron serializar los errores");
         }
     }

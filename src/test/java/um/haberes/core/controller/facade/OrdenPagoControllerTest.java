@@ -1,6 +1,10 @@
 package um.haberes.core.controller.facade;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,7 +61,7 @@ class OrdenPagoControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/ordenPago/generate")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(sampleRequest())))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleRequest())))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().string("true"));
@@ -69,7 +73,7 @@ class OrdenPagoControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/ordenPago/generate")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(sampleRequest())))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleRequest())))
                 .andExpect(status().isOk())
                 .andExpect(content().string("false"));
     }
@@ -81,7 +85,7 @@ class OrdenPagoControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/ordenPago/generate")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(sampleRequest())))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleRequest())))
                 .andExpect(status().isOk());
 
         verify(service).generateOrdenPago(captor.capture());

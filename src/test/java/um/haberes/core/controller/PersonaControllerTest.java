@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -85,7 +89,7 @@ class PersonaControllerTest {
     }
 
     private String personaBodyJson() throws Exception {
-        return new ObjectMapper().writeValueAsString(samplePersona());
+        return JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(samplePersona());
     }
 
     private static final String PERSONA_JSON = """
@@ -180,7 +184,7 @@ class PersonaControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/persona/legajos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(List.of(100L, 200L))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(100L, 200L))))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[" + PERSONA_JSON + "]", JsonCompareMode.STRICT));
     }
@@ -254,7 +258,7 @@ class PersonaControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/persona/search")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(List.of("perez", "123"))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of("perez", "123"))))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("[" + PERSONA_SEARCH_JSON + "]", JsonCompareMode.STRICT));
@@ -326,7 +330,7 @@ class PersonaControllerTest {
 
         mockMvc.perform(put("/api/haberes/core/persona/")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(List.of(samplePersona()))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(samplePersona()))))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[" + PERSONA_JSON + "]", JsonCompareMode.STRICT));
     }
@@ -337,7 +341,7 @@ class PersonaControllerTest {
 
         mockMvc.perform(post("/api/haberes/core/persona/upload")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(new UploadedFile("personas.xlsx", "e30="))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(new UploadedFile("personas.xlsx", "e30="))))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("[" + PERSONA_JSON + "]", JsonCompareMode.STRICT));

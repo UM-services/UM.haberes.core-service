@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,7 +61,7 @@ class AntiguedadControllerTest {
     }
 
     private String antiguedadBodyJson() throws Exception {
-        return new ObjectMapper().writeValueAsString(new AntiguedadEntity());
+        return JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(new AntiguedadEntity());
     }
 
     private static final String ANTIGUEDAD_JSON = """
@@ -182,7 +186,7 @@ class AntiguedadControllerTest {
 
         mockMvc.perform(put("/api/haberes/core/antiguedad/")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(List.of(new AntiguedadEntity()))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(new AntiguedadEntity()))))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("[" + ANTIGUEDAD_JSON + "]", JsonCompareMode.STRICT));

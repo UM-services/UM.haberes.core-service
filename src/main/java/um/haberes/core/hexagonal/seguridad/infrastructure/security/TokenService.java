@@ -1,7 +1,11 @@
 package um.haberes.core.hexagonal.seguridad.infrastructure.security;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -38,7 +42,7 @@ public class TokenService {
 
     private final SeguridadProperties properties;
     // Instancia propia: Spring Boot 4 no expone el ObjectMapper de Jackson 2 como bean.
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     @PostConstruct
     void validarConfiguracion() {

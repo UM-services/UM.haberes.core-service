@@ -1,5 +1,7 @@
 package um.haberes.core.audit;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,7 +46,7 @@ class AuditBulkOutboxIntegrationTest {
     @Autowired
     private DataSource dataSource;
 
-    private final JsonMapper mapper = JsonMapper.builder().build();
+    private final JsonMapper mapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     @BeforeEach
     void clean() throws Exception {

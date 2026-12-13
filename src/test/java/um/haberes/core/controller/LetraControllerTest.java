@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -110,7 +114,7 @@ class LetraControllerTest {
     void add_returnsCreatedWithSavedLetra() throws Exception {
         when(service.add(any(Letra.class))).thenReturn(sampleLetra());
 
-        String body = new ObjectMapper().writeValueAsString(sampleLetra());
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleLetra());
 
         mockMvc.perform(post("/api/haberes/core/letra/")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -124,7 +128,7 @@ class LetraControllerTest {
     void update_returnsOkWithUpdatedLetra() throws Exception {
         when(service.update(any(Letra.class), anyLong())).thenReturn(sampleLetra());
 
-        String body = new ObjectMapper().writeValueAsString(sampleLetra());
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleLetra());
 
         mockMvc.perform(put("/api/haberes/core/letra/{letraId}", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -138,7 +142,7 @@ class LetraControllerTest {
     void saveAll_returnsOkWithListOfSavedLetra() throws Exception {
         when(service.saveAllLetras(anyList())).thenReturn(List.of(sampleLetra()));
 
-        String body = new ObjectMapper().writeValueAsString(List.of(sampleLetra()));
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(sampleLetra()));
 
         mockMvc.perform(put("/api/haberes/core/letra/")
                         .contentType(MediaType.APPLICATION_JSON)

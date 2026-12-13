@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -113,7 +117,7 @@ class LegajoControlControllerTest {
     void add_returnsOkWithSavedLegajoControl() throws Exception {
         when(service.add(any(LegajoControlEntity.class))).thenReturn(sampleLegajoControl());
 
-        String body = new ObjectMapper().writeValueAsString(sampleLegajoControl());
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleLegajoControl());
 
         mockMvc.perform(post("/api/haberes/core/legajocontrol/")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +131,7 @@ class LegajoControlControllerTest {
     void update_returnsOkWithUpdatedLegajoControl() throws Exception {
         when(service.update(any(LegajoControlEntity.class), anyLong())).thenReturn(sampleLegajoControl());
 
-        String body = new ObjectMapper().writeValueAsString(sampleLegajoControl());
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleLegajoControl());
 
         mockMvc.perform(put("/api/haberes/core/legajocontrol/{legajocontrolId}", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -141,7 +145,7 @@ class LegajoControlControllerTest {
     void saveAll_returnsOkWithListOfSavedLegajoControl() throws Exception {
         when(service.saveAll(anyList())).thenReturn(List.of(sampleLegajoControl()));
 
-        String body = new ObjectMapper().writeValueAsString(List.of(sampleLegajoControl()));
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(sampleLegajoControl()));
 
         mockMvc.perform(put("/api/haberes/core/legajocontrol/saveall")
                         .contentType(MediaType.APPLICATION_JSON)

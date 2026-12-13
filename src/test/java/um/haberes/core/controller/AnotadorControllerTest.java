@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -199,7 +203,7 @@ class AnotadorControllerTest {
 
     @Test
     void add_returnsOkWithSavedAnotador() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleAnotador());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleAnotador());
         when(service.add(any(AnotadorEntity.class))).thenReturn(sampleAnotador());
 
         mockMvc.perform(post("/api/haberes/core/anotador/")
@@ -212,7 +216,7 @@ class AnotadorControllerTest {
 
     @Test
     void update_returnsOkWithUpdatedAnotador() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleAnotador());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleAnotador());
         when(service.update(any(AnotadorEntity.class), eq(10L))).thenReturn(sampleAnotador());
 
         mockMvc.perform(put("/api/haberes/core/anotador/{anotadorId}", 10)

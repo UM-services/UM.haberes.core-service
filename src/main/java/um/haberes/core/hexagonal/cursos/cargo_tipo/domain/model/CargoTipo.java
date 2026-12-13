@@ -16,7 +16,7 @@ public class CargoTipo {
     private Integer cargoTipoId;
 
     @Builder.Default
-    private Byte aCargo = 0;
+        private Byte aCargo = 0;
 
     @Builder.Default
     private String nombre = "";

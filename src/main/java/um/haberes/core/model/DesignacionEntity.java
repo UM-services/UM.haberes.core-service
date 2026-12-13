@@ -37,5 +37,5 @@ public class DesignacionEntity extends AuditableEntity {
     private Byte semestral = 0;
 
     @Setter(AccessLevel.NONE)
-    private Byte aCargo = 0;
+        private Byte aCargo = 0;
 }

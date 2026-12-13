@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -136,7 +140,7 @@ class AcreditacionControllerTest {
 
     @Test
     void add_returnsCreatedWithSavedAcreditacion() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleAcreditacion());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleAcreditacion());
         when(service.add(any(Acreditacion.class))).thenReturn(sampleAcreditacion());
 
         mockMvc.perform(post("/api/haberes/core/acreditacion/")
@@ -150,7 +154,7 @@ class AcreditacionControllerTest {
 
     @Test
     void update_returnsOkWithUpdatedAcreditacion() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleAcreditacion());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleAcreditacion());
         when(service.update(any(Acreditacion.class), eq(1L))).thenReturn(sampleAcreditacion());
 
         mockMvc.perform(put("/api/haberes/core/acreditacion/{acreditacionId}", 1)
@@ -163,7 +167,7 @@ class AcreditacionControllerTest {
 
     @Test
     void update_whenServiceThrowsAcreditacionException_returnsNotFound() throws Exception {
-        String requestJson = new ObjectMapper().writeValueAsString(sampleAcreditacion());
+        String requestJson = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleAcreditacion());
         when(service.update(any(Acreditacion.class), eq(99L))).thenThrow(new AcreditacionException(99L));
 
         mockMvc.perform(put("/api/haberes/core/acreditacion/{acreditacionId}", 99)
