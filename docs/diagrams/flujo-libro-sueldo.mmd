@@ -12,7 +12,7 @@ sequenceDiagram
     participant SvcSIJP as SijpService
     participant Data as Liquidacion/Item/LegajoBanco/Control (servicios)
     participant Afip as AfipContextService
-    participant PDF as OpenPDF / Archivo
+    participant FS as Archivo (TXT/XLSX en ZIP y path.files)
 
     Usuario->>LCtrl: POST /libroSueldo/generate/{anho}/{mes} (lista de legajos en el body)
     LCtrl->>LSvc: generate(anho, mes, legajoIds)
@@ -20,16 +20,16 @@ sequenceDiagram
     LSvc->>Data: CBU/bancos de cada legajo (legajoBancoService)
     LSvc->>Data: controles y legajo_controles del período
     LSvc->>Afip: contexto AFIP (categorías de sueldo y situaciones)
-    LSvc->>PDF: renderizar libro de sueldo (por período y legajos)
-    PDF-->>Usuario: ruta del libro generado
+    LSvc->>FS: escribir libro.sueldos.{anho}.{mes}.txt y .xlsx y empaquetarlos en LSD.zip
+    FS-->>Usuario: ruta del ZIP generado (path.files/LSD.zip)
 
     Usuario->>MCtrl: GET /makeLiquidacion/generateSIJP/{anho}/{mes}
     MCtrl->>MSvc: generateSIJP(anho, mes)
     MSvc->>SvcSIJP: generar(anho, mes, NORMAL)
     SvcSIJP->>Data: control, legajos liquidados, ítems y novedad 18
     SvcSIJP-->>MSvc: ArchivoSijp (499 caracteres, CRLF, windows-1252)
-    MSvc->>PDF: escribir sijp-{anho}-{mes}.txt en path.files
-    PDF-->>Usuario: Resource sijp.txt
+    MSvc->>FS: escribir sijp-{anho}-{mes}.txt en path.files
+    FS-->>Usuario: Resource sijp.txt
 
     Usuario->>CtrlSIJP: GET /api/haberes/core/sijp/{anho}/{mes}/{variante}
     CtrlSIJP->>SvcSIJP: generar(anho, mes, variante)

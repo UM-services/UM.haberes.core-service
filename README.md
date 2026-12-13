@@ -2,13 +2,13 @@
 # UM.haberes.core-service
 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)
-![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.1.4-6DB33F?logo=spring&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F?logo=springboot&logoColor=white)
+![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2026.0.0-6DB33F?logo=spring&logoColor=white)
 ![Spring Data JPA](https://img.shields.io/badge/Spring%20Data%20JPA-6DB33F?logo=spring&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white)
 ![Apache POI](https://img.shields.io/badge/Apache%20POI-6.0.0-D22128)
-![OpenPDF](https://img.shields.io/badge/OpenPDF-3.0.5-blue)
-![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.1.1-85EA2D?logo=swagger&logoColor=black)
+![Jackson](https://img.shields.io/badge/Jackson-3-blue)
+![Springdoc OpenAPI](https://img.shields.io/badge/Springdoc%20OpenAPI-3.3.0-85EA2D?logo=swagger&logoColor=black)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-C71A36?logo=apachemaven&logoColor=white)
@@ -19,23 +19,22 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**4.0.0** (2026-12-08)
+**4.0.1** (2026-12-13)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
 
 - Java 25
-- Spring Boot 4.1.2
-- Spring Cloud 2025.1.4 (OpenFeign, Consul)
+- Spring Boot 4.2.0
+- Spring Cloud 2026.0.0 (OpenFeign, Consul)
 - Spring Data JPA
 - Apache POI 6.0.0 (Excel)
-- OpenPDF 3.0.5 (PDF)
 - Logback
 - Caffeine Cache
-- Jackson
-- MySQL Connector/J 26.10.0
+- Jackson 3 (`tools.jackson`; las anotaciones siguen en `com.fasterxml.jackson.annotation`)
+- MySQL Connector/J (versión gestionada por Spring Boot 4.2.0)
 - Docker
-- Springdoc OpenAPI 3.1.1
+- Springdoc OpenAPI 3.3.0
 
 ## Diagramas principales
 
@@ -117,7 +116,7 @@ La documentación y los diagramas se generan automáticamente en cada push a la 
 - Recibo de haberes con snapshot inmutable, numeración por período/tipo, hash SHA-256, código de verificación público, entrega, anulación y emisión masiva con job persistente
 - Contribuciones patronales por período con cálculo por legajo, conciliación contra el F.931 y catálogo editable (empresa emisora y traza `item_detalle` incluidas)
 - Generación de archivos AFIP SICORE y Registral (docente y no docente), con omisión informada de legajos sin datos válidos
-- Generación de reportes en PDF y Excel
+- Generación de reportes en Excel (Apache POI)
 - API REST documentada con OpenAPI
 - Respuestas REST con relaciones anidadas (persona, dependencia, facultad, geográfica, categoría, código y conceptos AFIP) para los clientes que antes resolvían esos datos con consultas adicionales
 - Auditoría y logs de operaciones

@@ -3,6 +3,8 @@
  */
 package um.haberes.core.service.facade;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -17,8 +19,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.transaction.Transactional;
 
 import org.apache.poi.ss.usermodel.Row;
@@ -199,8 +201,8 @@ public class NovedadFileService {
             for (NovedadUploadEntity novedadUpload : novedades) {
                 String detail = "";
                 try {
-                    log.debug("NovedadUploadEntity -> {}", detail =JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(novedadUpload));
-                } catch (JsonProcessingException e) {
+                    log.debug("NovedadUploadEntity -> {}", detail =JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(novedadUpload));
+                } catch (JacksonException e) {
                     log.debug("NovedadUploadEntity -> null {}", e.getMessage());
                 }
                 try {

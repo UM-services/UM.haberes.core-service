@@ -1,5 +1,9 @@
 package um.haberes.core.hexagonal.liquidaciones.recibo.application.service;
 
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -18,8 +22,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.configuracion.empresa.application.service.EmpresaService;
@@ -73,7 +77,7 @@ public class ReciboService {
     private final CodigoGrupoService codigoGrupoService;
     private final ContribucionCalculoService contribucionCalculoService;
     private final CargoLiquidacionService cargoLiquidacionService;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     public List<Recibo> findByLegajo(Long legajoId, Integer anho, Integer mes) {
         return reciboRepository.findByLegajoAndPeriodo(legajoId, anho, mes);
@@ -92,7 +96,7 @@ public class ReciboService {
         Recibo recibo = find(reciboId);
         try {
             return objectMapper.readValue(recibo.getContenidoJson(), ReciboContenido.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new ReciboException("El contenido del recibo " + reciboId + " no es válido");
         }
     }
@@ -326,7 +330,7 @@ public class ReciboService {
     private String serializar(ReciboContenido contenido) {
         try {
             return objectMapper.writeValueAsString(contenido);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new ReciboException("No se pudo serializar el recibo");
         }
     }

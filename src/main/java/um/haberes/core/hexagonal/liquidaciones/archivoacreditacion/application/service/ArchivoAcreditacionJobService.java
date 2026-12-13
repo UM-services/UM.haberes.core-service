@@ -1,5 +1,7 @@
 package um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.service;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
@@ -13,9 +15,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +50,7 @@ public class ArchivoAcreditacionJobService implements CrearArchivoAcreditacionJo
         ConsultarArchivoAcreditacionJobUseCase, ReintentarArchivoAcreditacionJobUseCase {
 
     private static final String JOB_EN_CURSO = "JOB_EN_CURSO";
-    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final JsonMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     private final ArchivoAcreditacionJobRepository repository;
     private final TransactionOperations transaction;
@@ -237,7 +239,7 @@ public class ArchivoAcreditacionJobService implements CrearArchivoAcreditacionJo
         try {
             return JSON.readValue(job.getRechazosJson(), new TypeReference<List<RechazoAcreditacion>>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("No se pudieron leer los rechazos del job {}: {}", jobId, e.getMessage());
             return List.of();
         }
@@ -288,7 +290,7 @@ public class ArchivoAcreditacionJobService implements CrearArchivoAcreditacionJo
     private static String serializarRechazos(List<RechazoAcreditacion> rechazos) {
         try {
             return JSON.writeValueAsString(rechazos == null ? List.of() : rechazos);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new ArchivoAcreditacionException("No se pudieron serializar los rechazos");
         }
     }

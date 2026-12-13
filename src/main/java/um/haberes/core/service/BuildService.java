@@ -3,8 +3,10 @@
  */
 package um.haberes.core.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import um.haberes.core.model.BuildEntity;
 import org.springframework.stereotype.Service;
@@ -33,8 +35,8 @@ public class BuildService {
 	public BuildEntity add(BuildEntity build) {
 		var newBuild = repository.save(build);
         try {
-            log.debug("BuildEntity -> " + JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(newBuild));
-        } catch (JsonProcessingException e) {
+            log.debug("BuildEntity -> " + JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(newBuild));
+        } catch (JacksonException e) {
             log.debug("BuildEntity -> null");
         }
         return newBuild;

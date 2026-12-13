@@ -15,7 +15,7 @@ public class CargoTipoResponse {
 
     private Integer cargoTipoId;
 
-    private Byte aCargo;
+        private Byte aCargo;
 
     private String nombre;
 

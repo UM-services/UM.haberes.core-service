@@ -1,5 +1,9 @@
 package um.haberes.core.hexagonal.liquidaciones.bono.infrastructure.web.controller;
 
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -12,7 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import um.haberes.core.hexagonal.liquidaciones.bono.application.exception.BonoException;
 import um.haberes.core.hexagonal.liquidaciones.bono.application.service.BonoService;
@@ -44,7 +48,7 @@ class BonoIndividualControllerTest {
 
     private MockMvc mockMvc;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     @BeforeEach
     void setUp() {

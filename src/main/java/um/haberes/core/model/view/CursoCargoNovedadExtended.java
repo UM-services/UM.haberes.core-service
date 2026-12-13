@@ -61,7 +61,7 @@ public class CursoCargoNovedadExtended extends AuditableEntity {
 
     private Byte transferido = 0;
 
-    private Byte aCargo = 0;
+        private Byte aCargo = 0;
 
     private String apellido = "";
 
