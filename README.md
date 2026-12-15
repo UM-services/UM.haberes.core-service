@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**4.0.1** (2026-12-13)
+**4.1.0** (2026-12-15)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -498,7 +498,7 @@ los de `/recibo` usan `consultas.recibo.*`, `liquidacion.recibo.*` o `contabilid
 `/recibo/publico/**` queda exento de token y permisos.
 
 ### Novedades (carga masiva y transferencia)
-- `POST /api/haberes/core/novedadfile/upload/{anho}/{mes}/{stepByStep}` - Carga la planilla Excel a la tabla de pendientes
+- `POST /api/haberes/core/novedadfile/upload/{anho}/{mes}/{stepByStep}` - Valida toda la planilla Excel antes de reemplazar de forma atómica el staging de pendientes (`deleteAllByPendiente(1)` y altas en una única transacción). Si hay celdas inválidas (código o importe vacíos; valores no numéricos, no enteros positivos, booleanos o con error de Excel en legajo, código, importe o dependencia), responde `422` JSON con `{message, totalErrores, errores}` — cada error incluye `hoja`, `fila` 1-based, `columna`, `legajoId`, `codigoId` y `motivo` — y no modifica el staging; un legajo vacío o `0` se omite como fila en blanco. Las hojas sin columnas obligatorias (`legajoID`, `codigoID`, `importe`) y los legajos inexistentes se devuelven como avisos en la respuesta `200`
 - `GET /api/haberes/core/novedadfile/import/{anho}/{mes}` - Importa los pendientes al período (`409` si hay duplicados)
 - `POST /api/haberes/core/novedadfile/transfer/{anho}/{mes}` - Transfiere las novedades transferibles del mes anterior y devuelve `{nuevas, actualizadas, sinCambios, total}`. Lee el destino una sola vez, copia una fila por clave (legajo + código + dependencia), reutiliza el `novedadId` existente y no reescribe las filas idénticas, por lo que repetir la operación no genera UPDATE ni eventos de auditoría
 - `GET /api/haberes/core/novedadfile/transfer/{anho}/{mes}` - Alias legacy del cliente VB6 (`204`, deprecado); el cliente web usa el `POST`

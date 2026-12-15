@@ -4,15 +4,18 @@
 package um.haberes.core.controller.facade;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import um.haberes.core.exception.common.ImportNewsException;
+import um.haberes.core.exception.common.PlanillaInvalidaException;
 import um.haberes.core.exception.common.TituloNotFoundException;
 import um.haberes.core.service.facade.NovedadFileService;
 import um.haberes.core.util.transfer.FileInfo;
 import um.haberes.core.util.transfer.NovedadesTransferencia;
+import um.haberes.core.util.transfer.PlanillaErroresResponse;
 
 /**
  * @author daniel
@@ -29,12 +32,16 @@ public class NovedadFileController {
     }
 
     @PostMapping("/upload/{anho}/{mes}/{stepByStep}")
-    public ResponseEntity<String> upload(@RequestBody FileInfo fileInfo, @PathVariable Integer anho,
+    public ResponseEntity<?> upload(@RequestBody FileInfo fileInfo, @PathVariable Integer anho,
                                          @PathVariable Integer mes, @PathVariable Boolean stepByStep) {
         try {
             return new ResponseEntity<>(service.upload(fileInfo, anho, mes, stepByStep), HttpStatus.OK);
         } catch (TituloNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (PlanillaInvalidaException e) {
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new PlanillaErroresResponse(e.getMessage(), e.getErrores().size(), e.getErrores()));
         }
     }
 
