@@ -65,12 +65,24 @@ class RegistrarNovedadIndividualUseCaseImplTest {
         when(reglas.bloquearSiCorresponde(any(), anyBoolean())).thenReturn(Optional.empty());
         when(reglas.buscarNovedad(LEGAJO, ANHO, MES, 18)).thenReturn(Optional.empty());
         when(novedadCrossSlice.crear(eq(LEGAJO), eq(ANHO), eq(MES), eq(18), eq(new BigDecimal("1500.50")),
-                eq(""), any())).thenReturn(novedad(2L));
+                eq(""), eq(""))).thenReturn(novedad(2L));
 
         useCase.registrar(LEGAJO, ANHO, MES,
                 new RegistroNovedadIndividual(18, new BigDecimal("1500.50"), "", null, false));
 
-        verify(novedadCrossSlice).crear(LEGAJO, ANHO, MES, 18, new BigDecimal("1500.50"), "", null);
+        verify(novedadCrossSlice).crear(LEGAJO, ANHO, MES, 18, new BigDecimal("1500.50"), "", "");
+    }
+
+    @Test
+    void novedadExistenteConObservacionesNullSeActualizaConObservacionesVacias() {
+        when(reglas.bloquearSiCorresponde(any(), anyBoolean())).thenReturn(Optional.empty());
+        when(reglas.buscarNovedad(LEGAJO, ANHO, MES, 16)).thenReturn(Optional.of(novedad(77L)));
+        when(novedadCrossSlice.actualizar(77L, new BigDecimal("900.00"), "", "")).thenReturn(novedad(77L));
+
+        useCase.registrar(LEGAJO, ANHO, MES,
+                new RegistroNovedadIndividual(16, new BigDecimal("900.00"), "", null, false));
+
+        verify(novedadCrossSlice).actualizar(77L, new BigDecimal("900.00"), "", "");
     }
 
     @Test
