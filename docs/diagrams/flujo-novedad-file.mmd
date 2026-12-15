@@ -12,12 +12,20 @@ sequenceDiagram
     participant NovSvc as NovedadService (hexagonal)
     participant DB as MySQL
 
-    Usuario->>Ctrl: POST /novedadfile/upload/{anho}/{mes}/{stepByStep} (FileInfo con ruta Excel)
+    Usuario->>Ctrl: POST /novedadfile/upload/{anho}/{mes}/{stepByStep} (FileInfo con Excel)
     Ctrl->>Svc: upload(fileInfo, anho, mes, stepByStep)
-    Svc->>UploadSvc: deleteAllByPendiente(1) (limpia pendientes previos)
     Svc->>PerSvc: findAll() (índice de legajos válidos)
-    Svc->>Svc: parsea planilla por POI y valida codigoId por fila
-    Svc->>UploadSvc: saveAll(novedades staging, pendiente=1)
+    Svc->>Svc: parsea y valida todas las hojas con POI
+    alt errores bloqueantes en celdas
+        Svc-->>Ctrl: PlanillaInvalidaException(errores) sin tocar el staging
+        Ctrl-->>Usuario: 422 JSON {message, totalErrores, errores}
+    else planilla válida
+        Svc->>UploadSvc: reemplazarPendientes(novedades, stepByStep)
+        Note over UploadSvc,DB: misma transacción: deleteAllByPendiente(1) + altas<br/>si falla el guardado se revierte el borrado
+        UploadSvc->>DB: borrar pendientes previos y guardar staging
+        Svc-->>Ctrl: avisos de hojas sin columnas o legajos inexistentes
+        Ctrl-->>Usuario: 200 con los avisos
+    end
 
     Usuario->>Ctrl: GET /novedadfile/import/{anho}/{mes}
     Ctrl->>Svc: importNews(anho, mes)
