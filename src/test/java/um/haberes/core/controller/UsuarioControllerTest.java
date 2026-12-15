@@ -1,6 +1,10 @@
 package um.haberes.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,7 +56,7 @@ class UsuarioControllerTest {
     }
 
     private String usuarioBodyJson() throws Exception {
-        return new ObjectMapper().writeValueAsString(sampleUsuario());
+        return JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(sampleUsuario());
     }
 
     private static final String USUARIO_JSON = """
@@ -174,7 +178,7 @@ class UsuarioControllerTest {
 
     @Test
     void cambiarClave_returnsNoContent() throws Exception {
-        String body = new ObjectMapper().writeValueAsString(CambiarClaveRequest.builder()
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(CambiarClaveRequest.builder()
                 .legajoId(100L)
                 .currentPassword("old")
                 .newPassword("new")
@@ -193,7 +197,7 @@ class UsuarioControllerTest {
         doThrow(new IllegalArgumentException("ERROR: Usuario NO Autenticado"))
                 .when(service).cambiarClave(any(CambiarClaveRequest.class));
 
-        String body = new ObjectMapper().writeValueAsString(CambiarClaveRequest.builder()
+        String body = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(CambiarClaveRequest.builder()
                 .legajoId(100L)
                 .currentPassword("wrong")
                 .newPassword("new")

@@ -1,7 +1,9 @@
 package um.haberes.core.service.facade;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import um.haberes.core.exception.InasistenciaDescuentoException;
@@ -31,8 +33,8 @@ public class LiquidacionEtecService {
             try {
                 var inasistenciaDescuento = inasistenciaDescuentoService.findByInasistencias(facultadId, geograficaId, inasistencias);
                 try {
-                    log.debug("InasistenciaDescuentoEntity: {}", JsonMapper.builder().findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(inasistenciaDescuento));
-                } catch (JsonProcessingException e) {
+                    log.debug("InasistenciaDescuentoEntity: {}", JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(inasistenciaDescuento));
+                } catch (JacksonException e) {
                     log.debug("InasistenciaDescuentoEntity: null");
                 }
                 var porcentaje = BigDecimal.ONE.subtract(new BigDecimal(inasistenciaDescuento.getPorcentaje()).divide(new BigDecimal(100), 2, RoundingMode.HALF_UP)).setScale(2, RoundingMode.HALF_UP);

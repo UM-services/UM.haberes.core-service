@@ -1,5 +1,9 @@
 package um.haberes.core.hexagonal.personas.persona_facultad.infrastructure.web.controller;
 
+import tools.jackson.databind.DeserializationFeature;
+
+import tools.jackson.databind.json.JsonMapper;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -25,8 +29,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
 import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
@@ -77,7 +81,7 @@ class PersonaFacultadLegacyContractTest {
     private static final Set<String> DEPENDENCIA_FIELDS = Set.of(
             "dependenciaId", "nombre", "acronimo", "facultadId", "geograficaId", "facultad", "geografica");
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     @Mock
     private PersonaFacultadService service;
@@ -118,10 +122,10 @@ class PersonaFacultadLegacyContractTest {
         // Tipos que el VB6 vuelca directo a TextBox / ComboBox.
         assertThat(root.get("legajoId").isNumber()).isTrue();
         assertThat(root.get("facultadId").isNumber()).isTrue();
-        assertThat(root.get("persona").get("apellido").asText()).isEqualTo("PEREZ");
-        assertThat(root.get("facultad").get("nombre").asText()).isEqualTo("INGENIERIA");
+        assertThat(root.get("persona").get("apellido").asString()).isEqualTo("PEREZ");
+        assertThat(root.get("facultad").get("nombre").asString()).isEqualTo("INGENIERIA");
         // Las fechas conservan el prefijo ISO que parsea modConv.JSON2Date.
-        assertThat(root.get("persona").get("nacimiento").asText())
+        assertThat(root.get("persona").get("nacimiento").asString())
                 .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*");
     }
 
@@ -159,7 +163,7 @@ class PersonaFacultadLegacyContractTest {
 
     private Set<String> fieldNames(JsonNode node) {
         Set<String> names = new java.util.HashSet<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.properties().forEach(entry -> names.add(entry.getKey()));
         return names;
     }
 

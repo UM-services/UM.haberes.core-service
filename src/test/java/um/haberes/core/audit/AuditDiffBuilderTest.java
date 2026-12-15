@@ -1,5 +1,7 @@
 package um.haberes.core.audit;
 
+import tools.jackson.databind.DeserializationFeature;
+
 import org.hibernate.persister.entity.EntityPersister;
 import org.hibernate.type.Type;
 import org.junit.jupiter.api.Test;
@@ -15,7 +17,7 @@ import static org.mockito.Mockito.when;
 class AuditDiffBuilderTest {
 
     private final AuditProperties properties = new AuditProperties();
-    private final AuditDiffBuilder builder = new AuditDiffBuilder(properties, JsonMapper.builder().build());
+    private final AuditDiffBuilder builder = new AuditDiffBuilder(properties, JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build());
 
     @Test
     void enUpdateSoloIncluyeCamposQueCambianYEnmascaraSensibles() {
