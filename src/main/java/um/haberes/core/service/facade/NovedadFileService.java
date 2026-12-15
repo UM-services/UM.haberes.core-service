@@ -23,6 +23,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import jakarta.transaction.Transactional;
 
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -33,6 +36,7 @@ import org.springframework.stereotype.Service;
 import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
 import um.haberes.core.hexagonal.liquidaciones.novedad.application.exception.NovedadException;
 import um.haberes.core.exception.common.ImportNewsException;
+import um.haberes.core.exception.common.PlanillaInvalidaException;
 import um.haberes.core.exception.common.TituloNotFoundException;
 import um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.persistence.entity.CodigoEntity;
 import um.haberes.core.hexagonal.liquidaciones.novedad.domain.model.Novedad;
@@ -44,6 +48,7 @@ import um.haberes.core.service.NovedadUploadService;
 import um.haberes.core.hexagonal.personas.persona.application.service.PersonaService;
 import um.haberes.core.util.Periodo;
 import um.haberes.core.util.Tool;
+import um.haberes.core.util.transfer.ErrorPlanilla;
 import um.haberes.core.util.transfer.FileInfo;
 import um.haberes.core.util.transfer.NovedadesTransferencia;
 import lombok.extern.slf4j.Slf4j;
@@ -69,158 +74,232 @@ public class NovedadFileService {
     }
 
     public String upload(FileInfo fileInfo, Integer anho, Integer mes, Boolean stepByStep) throws TituloNotFoundException {
-        String response = "";
-        // Elimina todas las pendientes anteriores
-        novedadUploadService.deleteAllByPendiente((byte) 1);
+        List<String> avisos = new ArrayList<>();
+        List<ErrorPlanilla> errores = new ArrayList<>();
 
         Map<Long, Persona> legajoIds = personaService.findAll().stream().collect(Collectors.toMap(Persona::getLegajoId, persona -> persona));
         List<NovedadUploadEntity> novedades = new ArrayList<>();
         File file = Tool.writeFile(fileInfo);
 
-        // Procesa Excel
-        try {
-            InputStream input = new FileInputStream(file);
-            Workbook workbook = new XSSFWorkbook(input);
+        // Procesa Excel: valida todas las filas antes de tocar el staging.
+        try (InputStream input = new FileInputStream(file);
+             Workbook workbook = new XSSFWorkbook(input)) {
             int sheetCount = workbook.getNumberOfSheets();
             for (int counter = 0; counter < sheetCount; counter++) {
                 Sheet sheet = workbook.getSheetAt(counter);
-                log.debug("Sheet -> " + sheet.getSheetName());
+                String sheetName = sheet.getSheetName();
+                log.debug("Sheet -> " + sheetName);
                 int rows = sheet.getLastRowNum();
-                Integer cols = (int) sheet.getRow(0).getLastCellNum();
-                Row row = sheet.getRow(0);
-                String columnName = null;
-                // Verificacion Legajo
-                Integer columnLegajoId = null;
-                try {
-                    columnName = row.getCell(0).getStringCellValue().toLowerCase().replace(" ", "");
-                    if (columnName.equals("legajoid")) {
-                        columnLegajoId = 0;
-                    }
-                } catch (NullPointerException e) {
-                    response = response + "Sheet= " + sheet.getSheetName() + " SIN LegajoId" + (char) 10;
+                Row header = sheet.getRow(0);
+
+                // Verificacion de encabezados (no bloqueantes: si faltan se omite la hoja)
+                String headerLegajo = textoEncabezado(header, 0);
+                String headerCodigo = textoEncabezado(header, 1);
+                String headerImporte = textoEncabezado(header, 2);
+                String headerDependencia = textoEncabezado(header, 3);
+
+                boolean columnLegajoId = "legajoid".equals(headerLegajo);
+                boolean columnCodigoId = "codigoid".equals(headerCodigo);
+                boolean columnImporte = "importe".equals(headerImporte);
+                boolean columnDependenciaId = "dependenciaid".equals(headerDependencia);
+
+                if (!columnLegajoId) {
+                    avisos.add("Sheet= " + sheetName + " SIN LegajoId");
                 }
-                // Verificacion CodigoEntity
-                Integer columnCodigoId = null;
-                try {
-                    columnName = row.getCell(1).getStringCellValue().toLowerCase().replace(" ", "");
-                    if (columnName.equals("codigoid")) {
-                        columnCodigoId = 1;
-                    }
-                } catch (NullPointerException e) {
-                    response = response + "Sheet= " + sheet.getSheetName() + " SIN CodigoId" + (char) 10;
+                if (!columnCodigoId) {
+                    avisos.add("Sheet= " + sheetName + " SIN CodigoId");
                 }
-                // Verificacion Importe
-                Integer columnImporte = null;
-                try {
-                    columnName = row.getCell(2).getStringCellValue().toLowerCase().replace(" ", "");
-                    if (columnName.equals("importe")) {
-                        columnImporte = 2;
-                    }
-                } catch (NullPointerException e) {
+                if (columnLegajoId && columnCodigoId && !columnImporte) {
+                    avisos.add("Sheet= " + sheetName + " SIN Importe");
                 }
-                // Verificacion DependenciaEntity
-                Integer columnDependenciaId = null;
-                try {
-                    columnName = row.getCell(3).getStringCellValue().toLowerCase().replace(" ", "");
-                    if (columnName.equals("dependenciaid")) {
-                        columnDependenciaId = 3;
-                    }
-                } catch (NullPointerException e) {
-                }
-                if (columnLegajoId == null || columnCodigoId == null || columnImporte == null)
+                if (!columnLegajoId || !columnCodigoId || !columnImporte) {
                     continue;
+                }
+
                 for (int rowNumber = 1; rowNumber <= rows; rowNumber++) {
-                    Double cellLegajoId = null;
-                    Double cellCodigoId = null;
-                    Double cellImporte = null;
-                    String cellValue = null;
-                    Double cellDependenciaId = null;
-                    row = sheet.getRow(rowNumber);
-                    if (columnLegajoId != null) {
-                        try {
-                            cellLegajoId = row.getCell(columnLegajoId).getNumericCellValue();
-                            log.debug("Sheet -> " + sheet.getSheetName() + " - LegajoId -> {}", cellLegajoId);
-                            if (cellLegajoId == 0)
-                                continue;
-                        } catch (NullPointerException e) {
+                    Row row = sheet.getRow(rowNumber);
+                    if (row == null) {
+                        continue;
+                    }
+                    int filaExcel = rowNumber + 1;
+
+                    // Legajo: vacío/0 = fila en blanco (se ignora). Un valor no numérico es error.
+                    CeldaNumero legajoCell = leerNumero(row, 0);
+                    if (legajoCell.esVacia()) {
+                        continue;
+                    }
+                    if (legajoCell.invalida()) {
+                        errores.add(new ErrorPlanilla(sheetName, filaExcel, "legajoID", null, null,
+                                "legajoID " + legajoCell.motivo()));
+                        continue;
+                    }
+                    if (!esEnteroPositivo(legajoCell.valor())) {
+                        if (legajoCell.valor() == 0) {
                             continue;
                         }
+                        errores.add(new ErrorPlanilla(sheetName, filaExcel, "legajoID", null, null,
+                                "legajoID debe ser un número entero positivo"));
+                        continue;
                     }
-                    if (columnCodigoId != null)
-                        cellCodigoId = row.getCell(columnCodigoId).getNumericCellValue();
-                    if (columnImporte != null) {
-                        boolean testString = true;
-                        try {
-                            cellImporte = row.getCell(columnImporte).getNumericCellValue();
-                            log.debug("Sheet -> " + sheet.getSheetName() + " - Importe -> {}", cellImporte);
-                            testString = false;
-                        } catch (IllegalStateException e) {
+                    Long legajoId = legajoCell.valor().longValue();
+
+                    CeldaNumero codigoCell = leerNumero(row, 1);
+                    if (codigoCell.esVacia()) {
+                        errores.add(new ErrorPlanilla(sheetName, filaExcel, "codigoID", legajoId, null,
+                                "codigoID vacío"));
+                        continue;
+                    }
+                    if (codigoCell.invalida()) {
+                        errores.add(new ErrorPlanilla(sheetName, filaExcel, "codigoID", legajoId, null,
+                                "codigoID " + codigoCell.motivo()));
+                        continue;
+                    }
+                    if (!esEnteroPositivo(codigoCell.valor())) {
+                        errores.add(new ErrorPlanilla(sheetName, filaExcel, "codigoID", legajoId, null,
+                                "codigoID debe ser un número entero positivo"));
+                        continue;
+                    }
+                    Integer codigoId = codigoCell.valor().intValue();
+
+                    CeldaNumero importeCell = leerNumero(row, 2);
+                    if (importeCell.esVacia()) {
+                        errores.add(new ErrorPlanilla(sheetName, filaExcel, "importe", legajoId, codigoId,
+                                "importe vacío"));
+                        continue;
+                    }
+                    if (importeCell.invalida()) {
+                        errores.add(new ErrorPlanilla(sheetName, filaExcel, "importe", legajoId, codigoId,
+                                "importe " + importeCell.motivo()));
+                        continue;
+                    }
+                    BigDecimal importe = BigDecimal.valueOf(importeCell.valor())
+                            .setScale(2, RoundingMode.HALF_UP);
+
+                    Integer dependenciaId = null;
+                    if (columnDependenciaId) {
+                        CeldaNumero dependenciaCell = leerNumero(row, 3);
+                        if (dependenciaCell.invalida()) {
+                            errores.add(new ErrorPlanilla(sheetName, filaExcel, "dependenciaID", legajoId,
+                                    codigoId, "dependenciaID " + dependenciaCell.motivo()));
+                            continue;
                         }
-                        if (testString) {
-                            try {
-                                cellValue = row.getCell(columnImporte).getStringCellValue();
-                                log.debug("Sheet -> " + sheet.getSheetName() + " - Value -> {}", cellValue);
-                            } catch (IllegalStateException e) {
-                                cellImporte = Double.valueOf(row.getCell(columnImporte).getStringCellValue());
+                        if (!dependenciaCell.esVacia()) {
+                            if (!esEnteroPositivo(dependenciaCell.valor())) {
+                                errores.add(new ErrorPlanilla(sheetName, filaExcel, "dependenciaID", legajoId,
+                                        codigoId, "dependenciaID debe ser un número entero positivo"));
+                                continue;
                             }
+                            dependenciaId = dependenciaCell.valor().intValue();
                         }
                     }
-                    if (columnDependenciaId != null)
-                        cellDependenciaId = row.getCell(columnDependenciaId).getNumericCellValue();
-                    if (cellLegajoId > 0 && cellCodigoId > 0) {
-                        Long legajoId = cellLegajoId.longValue();
-                        if (!legajoIds.containsKey(legajoId)) {
-                            response = response + "Legajo= " + legajoId + " inexistente / Sheet= " + sheet.getSheetName() + (char) 10;
-                        } else {
-                            Integer codigoId = cellCodigoId.intValue();
-                            BigDecimal importe = BigDecimal.ZERO;
-                            if (cellImporte != null) {
-                                importe = new BigDecimal(cellImporte).setScale(2, RoundingMode.HALF_UP);
-                            }
-                            String value = "";
-                            if (cellValue != null) {
-                                value = cellValue;
-                            }
-                            Integer dependenciaId = null;
-                            if (cellDependenciaId != null)
-                                dependenciaId = cellDependenciaId.intValue();
-                            var novedadUpload = new NovedadUploadEntity(null, legajoId, anho, mes, codigoId, dependenciaId, importe,
-                                    value, (byte) 1, null, null, null);
-                            novedades.add(novedadUpload);
-                        }
+
+                    if (!legajoIds.containsKey(legajoId)) {
+                        avisos.add("Legajo= " + legajoId + " inexistente / Sheet= " + sheetName);
+                    } else {
+                        novedades.add(new NovedadUploadEntity(null, legajoId, anho, mes, codigoId, dependenciaId,
+                                importe, "", (byte) 1, null, null, null));
                     }
                 }
             }
-            workbook.close();
-            input.close();
         } catch (IOException e) {
             log.debug(e.getMessage());
         }
 
-        if (stepByStep) {
-            for (NovedadUploadEntity novedadUpload : novedades) {
-                String detail = "";
-                try {
-                    log.debug("NovedadUploadEntity -> {}", detail =JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).findAndAddModules().build().writerWithDefaultPrettyPrinter().writeValueAsString(novedadUpload));
-                } catch (JacksonException e) {
-                    log.debug("NovedadUploadEntity -> null {}", e.getMessage());
-                }
-                try {
-                novedadUploadService.add(novedadUpload);
-                } catch (Exception e) {
-                    log.debug(e.getMessage());
-                    return "Error uploading -> " + detail + " " +e.getMessage();
-                }
-            }
-        } else {
-            try {
-                novedades = novedadUploadService.saveAll(novedades);
-            } catch (Exception e) {
-                log.debug(e.getMessage());
-                return "Error uploading -> " + e.getMessage();
-            }
+        if (!errores.isEmpty()) {
+            throw new PlanillaInvalidaException(errores);
         }
-        return response;
+
+        try {
+            novedadUploadService.reemplazarPendientes(novedades, Boolean.TRUE.equals(stepByStep));
+        } catch (Exception e) {
+            log.debug(e.getMessage());
+            return "Error uploading -> " + e.getMessage();
+        }
+        return String.join("\n", avisos);
+    }
+
+    /**
+     * Lee el encabezado de una columna sin asumir el tipo de celda.
+     */
+    private static String textoEncabezado(Row header, int column) {
+        if (header == null) {
+            return "";
+        }
+        Cell cell = header.getCell(column, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+        if (cell == null) {
+            return "";
+        }
+        String value;
+        if (cell.getCellType() == CellType.STRING) {
+            value = cell.getStringCellValue();
+        } else if (cell.getCellType() == CellType.NUMERIC) {
+            value = BigDecimal.valueOf(cell.getNumericCellValue()).stripTrailingZeros().toPlainString();
+        } else if (cell.getCellType() == CellType.FORMULA) {
+            return "";
+        } else {
+            return "";
+        }
+        return value == null ? "" : value.trim().toLowerCase().replace(" ", "");
+    }
+
+    /**
+     * Resultado de leer una celda como número: valor, vacía o motivo de invalidez.
+     */
+    private record CeldaNumero(Double valor, String motivo, boolean esVacia) {
+        static CeldaNumero valor(double valor) {
+            return new CeldaNumero(valor, null, false);
+        }
+
+        static CeldaNumero vacia() {
+            return new CeldaNumero(null, null, true);
+        }
+
+        static CeldaNumero invalida(String motivo) {
+            return new CeldaNumero(null, motivo, false);
+        }
+
+        boolean invalida() {
+            return motivo != null;
+        }
+    }
+
+    private static CeldaNumero leerNumero(Row row, int column) {
+        Cell cell = row.getCell(column, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+        if (cell == null) {
+            return CeldaNumero.vacia();
+        }
+        CellType type = cell.getCellType();
+        if (type == CellType.FORMULA) {
+            type = cell.getCachedFormulaResultType();
+        }
+        return switch (type) {
+            case NUMERIC -> CeldaNumero.valor(cell.getNumericCellValue());
+            case STRING -> parsearNumero(cell.getStringCellValue());
+            case BLANK -> CeldaNumero.vacia();
+            case ERROR -> CeldaNumero.invalida("con error de Excel ("
+                    + FormulaError.forInt(cell.getErrorCellValue()).getString() + ")");
+            case BOOLEAN -> CeldaNumero.invalida("con valor booleano");
+            default -> CeldaNumero.invalida("con tipo de celda no soportado");
+        };
+    }
+
+    private static CeldaNumero parsearNumero(String texto) {
+        if (texto == null || texto.trim().isEmpty()) {
+            return CeldaNumero.vacia();
+        }
+        try {
+            double valor = Double.parseDouble(texto.trim().replace(',', '.'));
+            if (!Double.isFinite(valor)) {
+                return CeldaNumero.invalida("no numérico");
+            }
+            return CeldaNumero.valor(valor);
+        } catch (NumberFormatException e) {
+            return CeldaNumero.invalida("no numérico");
+        }
+    }
+
+    private static boolean esEnteroPositivo(Double valor) {
+        return valor != null && valor > 0 && valor == Math.rint(valor);
     }
 
     @Transactional

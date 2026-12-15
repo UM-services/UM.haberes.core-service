@@ -15,9 +15,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import java.util.List;
+
 import um.haberes.core.exception.common.ImportNewsException;
+import um.haberes.core.exception.common.PlanillaInvalidaException;
 import um.haberes.core.exception.common.TituloNotFoundException;
 import um.haberes.core.service.facade.NovedadFileService;
+import um.haberes.core.util.transfer.ErrorPlanilla;
 import um.haberes.core.util.transfer.FileInfo;
 import um.haberes.core.util.transfer.NovedadesTransferencia;
 
@@ -71,6 +75,28 @@ class NovedadFileControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(new FileInfo("novedades.xlsx", "YWJjZGVm"))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void upload_whenPlanillaInvalida_returnsUnprocessableEntityConDetalle() throws Exception {
+        ErrorPlanilla error = new ErrorPlanilla("87 OSDE", 9, "importe", 2973L, 87, "importe vacío");
+        when(service.upload(any(FileInfo.class), anyInt(), anyInt(), anyBoolean()))
+                .thenThrow(new PlanillaInvalidaException(List.of(error)));
+
+        mockMvc.perform(post("/api/haberes/core/novedadfile/upload/{anho}/{mes}/{stepByStep}", 2026, 11, false)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build()
+                                .writeValueAsString(new FileInfo("novedades.xlsx", "YWJjZGVm"))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.totalErrores").value(1))
+                .andExpect(jsonPath("$.message").value("La planilla tiene 1 error bloqueante; no se cargó ninguna novedad."))
+                .andExpect(jsonPath("$.errores[0].hoja").value("87 OSDE"))
+                .andExpect(jsonPath("$.errores[0].fila").value(9))
+                .andExpect(jsonPath("$.errores[0].columna").value("importe"))
+                .andExpect(jsonPath("$.errores[0].legajoId").value(2973))
+                .andExpect(jsonPath("$.errores[0].codigoId").value(87))
+                .andExpect(jsonPath("$.errores[0].motivo").value("importe vacío"));
     }
 
     @Test
