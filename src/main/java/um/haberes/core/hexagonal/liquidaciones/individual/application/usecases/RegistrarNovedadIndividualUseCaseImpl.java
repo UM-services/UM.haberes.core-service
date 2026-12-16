@@ -52,14 +52,15 @@ public class RegistrarNovedadIndividualUseCaseImpl implements RegistrarNovedadIn
                 ? BigDecimal.ZERO
                 : (registro.importe() == null ? BigDecimal.ZERO : registro.importe());
         String value = esValorSino ? valor : "";
+        String observaciones = registro.observaciones() == null ? "" : registro.observaciones();
 
         // RN-05: upsert por clave única sin dependencia.
         Optional<NovedadView> existente = reglas.buscarNovedad(legajoId, anho, mes, registro.codigoId());
         NovedadView novedad = existente
                 .map(actual -> novedadCrossSlice.actualizar(actual.novedadId(), importe, value,
-                        registro.observaciones()))
+                        observaciones))
                 .orElseGet(() -> novedadCrossSlice.crear(legajoId, anho, mes, registro.codigoId(), importe,
-                        value, registro.observaciones()));
+                        value, observaciones));
 
         return new NovedadRegistradaIndividual(EstadoProcesoIndividual.GUARDADA, "Novedad guardada.", novedad);
     }

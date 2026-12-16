@@ -40,7 +40,7 @@ public class NovedadMapper {
         if (domain.getValue() != null) {
             entity.setValue(domain.getValue());
         }
-        entity.setObservaciones(domain.getObservaciones());
+        entity.setObservaciones(domain.getObservaciones() == null ? "" : domain.getObservaciones());
         entity.setImportado(domain.getImportado());
         entity.setNovedadUploadId(domain.getNovedadUploadId());
         return entity;
