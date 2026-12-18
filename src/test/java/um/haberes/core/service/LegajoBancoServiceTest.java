@@ -2,10 +2,13 @@ package um.haberes.core.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+
+import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +27,9 @@ class LegajoBancoServiceTest {
 
     @Mock
     private JpaLegajoBancoRepository repository;
+
+    @Mock
+    private EntityManager entityManager;
 
     @Mock
     private ItemService itemService;
@@ -82,7 +88,8 @@ class LegajoBancoServiceTest {
 
     @Test
     void addCompletaElAcreditadoEnCeroCuandoNoSeInforma() {
-        when(repository.save(any(LegajoBancoEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.saveAndFlush(any(LegajoBancoEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         LegajoBancoEntity nuevo = new LegajoBancoEntity();
         nuevo.setLegajoId(123L);
@@ -90,8 +97,9 @@ class LegajoBancoServiceTest {
         nuevo.setMes(11);
         nuevo.setCbu("0720000000000000000001");
 
-        service.add(nuevo);
+        LegajoBancoEntity guardado = service.add(nuevo);
 
-        assertThat(nuevo.getAcreditado()).isEqualByComparingTo("0.00");
+        assertThat(guardado.getAcreditado()).isEqualByComparingTo("0.00");
+        verify(entityManager).refresh(guardado);
     }
 }
