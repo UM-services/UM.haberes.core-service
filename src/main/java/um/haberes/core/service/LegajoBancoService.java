@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ import um.haberes.core.util.Jsonifier;
 public class LegajoBancoService {
 
 	private final JpaLegajoBancoRepository repository;
+	private final EntityManager entityManager;
 	private final ItemService itemService;
 	private final LiquidacionService liquidacionService;
     private final NovedadService novedadService;
@@ -191,8 +193,9 @@ public class LegajoBancoService {
 		if (legajoBanco.getAcreditado() == null) {
 			legajoBanco.setAcreditado(BigDecimal.ZERO);
 		}
-		repository.save(legajoBanco);
-		return legajoBanco;
+		LegajoBancoEntity guardado = repository.saveAndFlush(legajoBanco);
+		entityManager.refresh(guardado);
+		return guardado;
 	}
 
 	public LegajoBancoEntity update(LegajoBancoEntity newLegajoBanco, Long legajoBancoId) {
