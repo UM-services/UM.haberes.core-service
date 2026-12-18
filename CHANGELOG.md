@@ -1,3 +1,7 @@
+## [4.1.2] - 2026-12-18
+- fix: `LegajoBancoService.add` persiste con `saveAndFlush` y refresca la entidad con `EntityManager.refresh`, de modo que devuelve las relaciones `persona` y `liquidacion` cargadas en el mismo contexto; al copiar los CBUs del último período en `PrepararAcreditacionesUseCaseImpl.verificarCbu`, la fila creada del período nuevo completa `persona` y `liquidacion` (basado en `LegajoBancoService.java` y `PrepararAcreditacionesUseCaseImpl.java`)
+- test: `LegajoBancoServiceTest` verifica el uso de `saveAndFlush` y `refresh`; el nuevo `PrepararAcreditacionesCbuIntegrationTest` verifica que la copia del CBU dentro del mismo contexto completa `persona` y `liquidacion` (basado en `src/test/java/um/haberes/core/**`)
+
 ## [4.1.1] - 2026-12-15
 - fix: `POST /api/haberes/core/liquidacion-individual/{legajoId}/{anho}/{mes}/novedad` persiste `observaciones` nulas como cadena vacía en el alta y en la actualización, y `NovedadMapper.toEntity` también normaliza `observaciones` nulas a `""` antes de escribir la entidad (basado en `RegistrarNovedadIndividualUseCaseImpl.java` y `NovedadMapper.java`)
 - test: `RegistrarNovedadIndividualUseCaseImplTest` verifica que una novedad nueva y una existente con observaciones nulas se guardan con `""`; el nuevo `NovedadMapperTest` verifica que `toEntity` convierte observaciones nulas en `""` (basado en `src/test/java/um/haberes/core/**`)
