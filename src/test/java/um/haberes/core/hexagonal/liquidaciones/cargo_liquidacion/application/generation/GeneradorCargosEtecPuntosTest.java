@@ -16,11 +16,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.etec.asignacion_cargo.domain.model.EtecAsignacionCargo;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.EtecAsignacionGeneracion;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.application.exception.CargoLiquidacionException;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.ContextoGeneracionCargos;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.GeneracionCargosDatosPort;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
 
 @ExtendWith(MockitoExtension.class)
 class GeneradorCargosEtecPuntosTest {
@@ -47,8 +47,8 @@ class GeneradorCargosEtecPuntosTest {
                 new BigDecimal(montoFijo), new BigDecimal(horasReferencia), Map.of());
     }
 
-    private Categoria categoria(Integer id, String puntos) {
-        return Categoria.builder()
+    private CategoriaLiquidacion categoria(Integer id, String puntos) {
+        return CategoriaLiquidacion.builder()
                 .categoriaId(id)
                 .nombre("DIRECTORA ETEC")
                 .docente((byte) 1)
@@ -56,13 +56,11 @@ class GeneradorCargosEtecPuntosTest {
                 .build();
     }
 
-    private EtecAsignacionCargo asignacion(Long legajoId, Integer categoriaId) {
-        return EtecAsignacionCargo.builder()
-                .asignacionCargoId(1L)
+    private EtecAsignacionGeneracion asignacion(Long legajoId, Integer categoriaId) {
+        return EtecAsignacionGeneracion.builder()
                 .legajoId(legajoId)
                 .categoriaId(categoriaId)
                 .dependenciaId(46)
-                .fechaAlta(OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.UTC))
                 .build();
     }
 
@@ -91,13 +89,11 @@ class GeneradorCargosEtecPuntosTest {
     @Test
     void prorrateaElBasicoPorLasHorasDelCargoSobreLasHorasDeReferencia() {
         when(datos.categoriasConPuntos(2026, 11)).thenReturn(List.of(categoria(992, "1738.00")));
-        when(datos.asignacionesEtec(LEGAJO, 2026, 11)).thenReturn(List.of(EtecAsignacionCargo.builder()
-                .asignacionCargoId(1L)
+        when(datos.asignacionesEtec(LEGAJO, 2026, 11)).thenReturn(List.of(EtecAsignacionGeneracion.builder()
                 .legajoId(LEGAJO)
                 .categoriaId(992)
                 .horasCargo(new BigDecimal("8.00"))
                 .dependenciaId(46)
-                .fechaAlta(OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.UTC))
                 .build()));
 
         var cargos = generador.cargos(contexto(LEGAJO, "356.3552", "283313.35", "5.00"));

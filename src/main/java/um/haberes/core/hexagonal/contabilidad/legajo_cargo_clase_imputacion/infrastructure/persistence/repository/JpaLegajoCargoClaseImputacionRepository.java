@@ -12,6 +12,7 @@ public interface JpaLegajoCargoClaseImputacionRepository
         extends JpaRepository<LegajoCargoClaseImputacionEntity, Long> {
 
     List<LegajoCargoClaseImputacionEntity> findAllByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes);
+    List<LegajoCargoClaseImputacionEntity> findAllByLegajoIdInAndAnhoAndMes(List<Long> legajoIds, Integer anho, Integer mes);
 
     void deleteAllByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes);
 

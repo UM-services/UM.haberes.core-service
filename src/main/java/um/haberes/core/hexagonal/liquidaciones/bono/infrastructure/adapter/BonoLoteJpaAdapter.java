@@ -2,48 +2,37 @@ package um.haberes.core.hexagonal.liquidaciones.bono.infrastructure.adapter;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.exception.ControlException;
+import um.haberes.core.hexagonal.cursos.cargo_tipo.domain.ports.in.GetCargoTipoByIdUseCase;
+import um.haberes.core.hexagonal.cursos.curso.domain.ports.in.GetCursoByIdUseCase;
+import um.haberes.core.hexagonal.cursos.curso_cargo.domain.ports.in.GetAllCursoCargosByLegajoIdsAndPeriodoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.adicional.domain.ports.in.GetLiquidacionAdicionalUseCase;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.domain.ports.in.GetAntiguedadesByLegajoIdsUseCase;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.domain.ports.in.GetIndiceAntiguedadUseCase;
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.model.BonoLote;
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.out.BonoLoteDataPort;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.persistence.entity.CargoLiquidacionEntity;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.persistence.repository.JpaCargoLiquidacionRepository;
-import um.haberes.core.hexagonal.liquidaciones.codigo.application.exception.CodigoException;
-import um.haberes.core.hexagonal.liquidaciones.codigo.application.service.CodigoService;
-import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
-import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.entity.ItemEntity;
-import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.repository.JpaItemRepository;
-import um.haberes.core.hexagonal.cursos.curso_cargo.infrastructure.persistence.entity.CursoCargoEntity;
-import um.haberes.core.hexagonal.cursos.curso_cargo.infrastructure.persistence.repository.JpaCursoCargoRepository;
-import um.haberes.core.hexagonal.personas.dependencia.application.service.DependenciaService;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.repository.JpaPersonaRepository;
-import um.haberes.core.model.AntiguedadEntity;
-import um.haberes.core.model.CargoClaseDetalleEntity;
-import um.haberes.core.model.CodigoGrupoEntity;
-import um.haberes.core.model.ContactoEntity;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.model.LegajoBancoEntity;
-import um.haberes.core.model.LegajoControlEntity;
-import um.haberes.core.model.LiquidacionAdicionalEntity;
-import um.haberes.core.repository.JpaAntiguedadRepository;
-import um.haberes.core.repository.JpaCargoClaseDetalleRepository;
-import um.haberes.core.repository.JpaContactoRepository;
-import um.haberes.core.repository.JpaLegajoBancoRepository;
-import um.haberes.core.repository.JpaLegajoControlRepository;
-import um.haberes.core.repository.JpaLiquidacionAdicionalRepository;
-import um.haberes.core.service.CodigoGrupoService;
-import um.haberes.core.service.ControlService;
-import um.haberes.core.service.facade.DesignacionToolService;
+import um.haberes.core.hexagonal.liquidaciones.cargo_clase.domain.ports.in.CargoClaseDetalleUseCase;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.in.GetCargoLiquidacionesByLegajoIdsAndPeriodoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.in.GetCategoriaByCategoriaIdUseCase;
+import um.haberes.core.hexagonal.liquidaciones.codigo.domain.ports.in.GetCodigoByIdUseCase;
+import um.haberes.core.hexagonal.liquidaciones.codigo_grupo.domain.ports.in.GetCodigoGrupoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.control.domain.ports.in.GetControlByPeriodoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.GetItemsByLegajoIdsAndPeriodoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.legajo_banco.domain.ports.in.LegajoBancoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.legajo_control.domain.ports.in.LegajoControlQueryUseCase;
+import um.haberes.core.hexagonal.personas.dependencia.domain.ports.in.GetAllDependenciasUseCase;
+import um.haberes.core.hexagonal.personas.dependencia.domain.ports.in.GetDependenciaByIdUseCase;
+import um.haberes.core.hexagonal.personas.persona.domain.ports.in.GetContactosByLegajoIdsUseCase;
+import um.haberes.core.hexagonal.personas.persona.domain.ports.in.GetPersonasByLegajoIdsUseCase;
 
 /**
  * Lee de una sola vez todo el lote de bonos de una dependencia.
@@ -51,7 +40,7 @@ import um.haberes.core.service.facade.DesignacionToolService;
  * <p>Antes el reporte pedía por HTTP cada agregado de cada legajo (persona, antigüedad, items,
  * cursos, cargos, clases, adicionales, banco, contacto y control) y repetía los catálogos en
  * todas las llamadas. Acá se resuelve con consultas {@code IN} por agregado y se arman los
- * catálogos una única vez. Es un adaptador de lectura: no escribe nada.
+ * catálogos una única vez. Es un adaptador de lectura: no escribe nada.</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -61,81 +50,72 @@ public class BonoLoteJpaAdapter implements BonoLoteDataPort {
     private static final Integer NIVEL_ETEC = 2;
     private static final Byte ACTIVO = 1;
 
-    /** El mismo orden que aplica el flujo legajo por legajo a los cursos. */
-    private static final Sort CURSO_LEGAJO_ORDER = Sort.by("curso.facultadId").ascending()
-            .and(Sort.by("curso.geograficaId").ascending())
-            .and(Sort.by("cargoTipoId").ascending())
-            .and(Sort.by("curso.nombre").ascending());
-
-    private final JpaPersonaRepository personaRepository;
-    private final JpaAntiguedadRepository antiguedadRepository;
-    private final JpaItemRepository itemRepository;
-    private final JpaCursoCargoRepository cursoCargoRepository;
-    private final JpaCargoLiquidacionRepository cargoLiquidacionRepository;
-    private final JpaCargoClaseDetalleRepository cargoClaseDetalleRepository;
-    private final JpaLiquidacionAdicionalRepository liquidacionAdicionalRepository;
-    private final JpaLegajoBancoRepository legajoBancoRepository;
-    private final JpaLegajoControlRepository legajoControlRepository;
-    private final JpaContactoRepository contactoRepository;
-
-    private final ControlService controlService;
-    private final DependenciaService dependenciaService;
-    private final CodigoService codigoService;
-    private final CodigoGrupoService codigoGrupoService;
-    private final DesignacionToolService designacionToolService;
+    private final GetPersonasByLegajoIdsUseCase getPersonasByLegajoIdsUseCase;
+    private final GetAntiguedadesByLegajoIdsUseCase getAntiguedadesByLegajoIdsUseCase;
+    private final GetItemsByLegajoIdsAndPeriodoUseCase getItemsByLegajoIdsAndPeriodoUseCase;
+    private final GetAllCursoCargosByLegajoIdsAndPeriodoUseCase getAllCursoCargosByLegajoIdsAndPeriodoUseCase;
+    private final GetCargoLiquidacionesByLegajoIdsAndPeriodoUseCase getCargoLiquidacionesByLegajoIdsAndPeriodoUseCase;
+    private final GetLiquidacionAdicionalUseCase getLiquidacionAdicionalUseCase;
+    private final GetContactosByLegajoIdsUseCase getContactosByLegajoIdsUseCase;
+    private final LegajoControlQueryUseCase legajoControlQueryUseCase;
+    private final LegajoBancoUseCase legajoBancoUseCase;
+    private final CargoClaseDetalleUseCase cargoClaseDetalleUseCase;
+    private final GetControlByPeriodoUseCase controlService;
+    private final GetAllDependenciasUseCase getAllDependenciasUseCase;
+    private final GetDependenciaByIdUseCase dependenciaUseCase;
+    private final GetCodigoByIdUseCase getCodigoByIdUseCase;
+    private final GetCodigoGrupoUseCase getCodigoGrupoUseCase;
+    private final GetIndiceAntiguedadUseCase getIndiceAntiguedadUseCase;
+    private final GetCursoByIdUseCase getCursoByIdUseCase;
+    private final GetCargoTipoByIdUseCase getCargoTipoByIdUseCase;
+    private final GetCategoriaByCategoriaIdUseCase getCategoriaByCategoriaIdUseCase;
 
     @Override
     public BonoLote cargar(List<Long> legajoIds, Integer anho, Integer mes, Integer dependenciaId,
                            String salida) {
         if (legajoIds == null || legajoIds.isEmpty()) {
-            return new BonoLote(anho, mes, dependenciaId, salida, control(anho, mes), catalogo(),
-                    List.of());
+            return new BonoLote(anho, mes, dependenciaId, salida, control(anho, mes), catalogo(), List.of());
         }
 
-        Map<Long, PersonaEntity> personas = personaRepository
-                .findAllByLegajoIdIn(legajoIds, Sort.unsorted()).stream()
+        var personas = getPersonasByLegajoIdsUseCase.getPersonasByLegajoIds(legajoIds).stream()
                 .filter(Objects::nonNull)
-                .collect(Collectors.toMap(PersonaEntity::getLegajoId, persona -> persona, (a, b) -> a));
-        Map<Long, AntiguedadEntity> antiguedades = antiguedadRepository
-                .findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes).stream()
+                .collect(Collectors.toMap(p -> p.getLegajoId(), p -> p, (a, b) -> a));
+        var antiguedades = getAntiguedadesByLegajoIdsUseCase.findByLegajoIdsAndPeriodo(legajoIds, anho, mes).stream()
                 .filter(Objects::nonNull)
-                .collect(Collectors.toMap(AntiguedadEntity::getLegajoId, antiguedad -> antiguedad,
-                        (a, b) -> a));
-        Map<Long, List<ItemEntity>> items = group(itemRepository
-                .findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes), ItemEntity::getLegajoId);
-        Map<Long, List<CursoCargoEntity>> cursos = group(cursoCargoRepository
-                .findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes, CURSO_LEGAJO_ORDER),
-                CursoCargoEntity::getLegajoId);
-        Map<Long, List<CursoCargoEntity>> cursosEtec = group(cursoCargoRepository
-                .findAllByLegajoIdInAndAnhoAndMesAndCursoNivelId(legajoIds, anho, mes, NIVEL_ETEC,
-                        CURSO_LEGAJO_ORDER),
-                CursoCargoEntity::getLegajoId);
-        Map<Long, List<CargoLiquidacionEntity>> cargos = group(cargoLiquidacionRepository
-                .findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes),
-                CargoLiquidacionEntity::getLegajoId);
-        Map<Long, List<CargoClaseDetalleEntity>> clases = group(cargoClaseDetalleRepository
-                .findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes),
-                CargoClaseDetalleEntity::getLegajoId);
-        Map<Long, List<LiquidacionAdicionalEntity>> adicionales = group(
-                liquidacionAdicionalRepository.findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes),
-                LiquidacionAdicionalEntity::getLegajoId);
-        Map<Long, LegajoBancoEntity> bancos = legajoBancoRepository
-                .findAllByLegajoIdInAndAnhoAndMesAndResto(legajoIds, anho, mes, ACTIVO).stream()
+                .collect(Collectors.toMap(a -> a.getLegajoId(), a -> a, (a, b) -> a));
+        var items = group(getItemsByLegajoIdsAndPeriodoUseCase.getItemsByLegajoIdsAndPeriodo(legajoIds, anho, mes),
+                i -> i.getLegajoId());
+        var cursosPeriodo = getAllCursoCargosByLegajoIdsAndPeriodoUseCase
+                .getAllCursoCargosByLegajoIdsAndPeriodo(legajoIds, anho, mes);
+        Comparator<Object> cursoOrder = cursoOrder();
+        var cursos = group(cursosPeriodo.stream().sorted(cursoOrder).toList(), c -> c.getLegajoId());
+        var cursosEtec = group(cursosPeriodo.stream()
+                .filter(c -> {
+                    var curso = c.getCursoId() == null ? null
+                            : getCursoByIdUseCase.getCursoById(c.getCursoId()).orElse(null);
+                    return curso != null && NIVEL_ETEC.equals(curso.getNivelId());
+                })
+                .sorted(cursoOrder).toList(), c -> c.getLegajoId());
+        var cargos = group(getCargoLiquidacionesByLegajoIdsAndPeriodoUseCase
+                .getCargoLiquidacionesByLegajoIdsAndPeriodo(legajoIds, anho, mes), c -> c.getLegajoId());
+        var clases = group(cargoClaseDetalleUseCase.findAllByLegajoIdsAndPeriodo(legajoIds, anho, mes),
+                c -> c.getLegajoId());
+        var adicionales = group(getLiquidacionAdicionalUseCase.findAllByLegajoIdsAndPeriodo(legajoIds, anho, mes),
+                a -> a.getLegajoId());
+        var bancos = legajoBancoUseCase.findAllByLegajoIdsAndPeriodoAndResto(legajoIds, anho, mes, ACTIVO).stream()
                 .filter(Objects::nonNull)
-                .collect(Collectors.toMap(LegajoBancoEntity::getLegajoId, banco -> banco, (a, b) -> a));
-        Map<Long, LegajoControlEntity> controles = legajoControlRepository
-                .findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes).stream()
+                .collect(Collectors.toMap(b -> b.getLegajoId(), b -> b, (a, b) -> a));
+        var controles = legajoControlQueryUseCase.findByLegajoIdsAndPeriodo(legajoIds, anho, mes).stream()
                 .filter(Objects::nonNull)
-                .collect(Collectors.toMap(LegajoControlEntity::getLegajoId, control -> control,
-                        (a, b) -> a));
-        Map<Long, ContactoEntity> contactos = contactoRepository.findAllByLegajoIdIn(legajoIds).stream()
+                .collect(Collectors.toMap(c -> c.getLegajoId(), c -> c, (a, b) -> a));
+        var contactos = getContactosByLegajoIdsUseCase.getContactosByLegajoIds(legajoIds).stream()
                 .filter(Objects::nonNull)
-                .collect(Collectors.toMap(ContactoEntity::getLegajoId, contacto -> contacto, (a, b) -> a));
+                .collect(Collectors.toMap(c -> c.getLegajoId(), c -> c, (a, b) -> a));
 
         List<BonoLote.Legajo> legajos = new ArrayList<>(legajoIds.size());
         for (Long legajoId : legajoIds) {
-            LegajoControlEntity legajoControl = controles.get(legajoId);
-            ContactoEntity contacto = contactos.get(legajoId);
+            var legajoControl = controles.get(legajoId);
+            var contacto = contactos.get(legajoId);
             legajos.add(new BonoLote.Legajo(legajoId,
                     persona(personas.get(legajoId)),
                     antiguedad(antiguedades.get(legajoId)),
@@ -144,16 +124,15 @@ public class BonoLoteJpaAdapter implements BonoLoteDataPort {
                     items.getOrDefault(legajoId, List.of()).stream()
                             .map(item -> new BonoLote.Item(item.getCodigoId(), item.getImporte()))
                             .toList(),
-                    cursos.getOrDefault(legajoId, List.of()).stream().map(this::curso).toList(),
-                    cursosEtec.getOrDefault(legajoId, List.of()).stream().map(this::curso).toList(),
+                    cursos.getOrDefault(legajoId, List.of()).stream().map(c -> curso(c)).toList(),
+                    cursosEtec.getOrDefault(legajoId, List.of()).stream().map(c -> curso(c)).toList(),
                     cargos.getOrDefault(legajoId, List.of()).stream().filter(this::docente)
-                            .map(this::cargo).toList(),
+                            .map(c -> cargo(c)).toList(),
                     cargos.getOrDefault(legajoId, List.of()).stream().filter(this::noDocente)
-                            .map(this::cargo).toList(),
-                    clases.getOrDefault(legajoId, List.of()).stream().map(this::clase).toList(),
+                            .map(c -> cargo(c)).toList(),
+                    clases.getOrDefault(legajoId, List.of()).stream().map(c -> clase(c)).toList(),
                     adicionales.getOrDefault(legajoId, List.of()).stream()
-                            .map(adicional -> new BonoLote.Adicional(adicional.getDependenciaId(),
-                                    adicional.getAdicional()))
+                            .map(a -> new BonoLote.Adicional(a.getDependenciaId(), a.getAdicional()))
                             .toList(),
                     contacto == null ? null : contacto.getMailInstitucional(),
                     legajoControl == null ? null : legajoControl.getLegajoControlId(),
@@ -163,106 +142,149 @@ public class BonoLoteJpaAdapter implements BonoLoteDataPort {
     }
 
     private BonoLote.Control control(Integer anho, Integer mes) {
-        ControlEntity control;
-        try {
-            control = controlService.findByPeriodo(anho, mes);
-        } catch (ControlException e) {
-            return null;
-        }
-        return new BonoLote.Control(control.getFechaDesde(), control.getFechaHasta(),
-                control.getFechaPago(), control.getFechaDeposito(), control.getAporteJubilatorio());
+        return controlService.findByPeriodoOpcional(anho, mes)
+                .map(control -> new BonoLote.Control(control.getFechaDesde(), control.getFechaHasta(),
+                        control.getFechaPago(), control.getFechaDeposito(), control.getAporteJubilatorio()))
+                .orElse(null);
     }
 
     private BonoLote.Catalogo catalogo() {
-        List<BonoLote.Dependencia> dependencias = dependenciaService.findAll().stream()
+        List<BonoLote.Dependencia> dependencias = getAllDependenciasUseCase.getAllDependencias().stream()
                 .filter(Objects::nonNull)
                 .filter(dependencia -> dependencia.getDependenciaId() != null)
                 .map(dependencia -> new BonoLote.Dependencia(dependencia.getDependenciaId(),
                         dependencia.getAcronimo()))
                 .toList();
         return new BonoLote.Catalogo(dependencias, codigo981(),
-                grupos(codigoGrupoService.findAllByRemunerativo(ACTIVO)),
-                grupos(codigoGrupoService.findAllByNoRemunerativo(ACTIVO)),
-                grupos(codigoGrupoService.findAllByDeduccion(ACTIVO)));
+                grupos(getCodigoGrupoUseCase.findAllByRemunerativo(ACTIVO)),
+                grupos(getCodigoGrupoUseCase.findAllByNoRemunerativo(ACTIVO)),
+                grupos(getCodigoGrupoUseCase.findAllByDeduccion(ACTIVO)));
     }
 
     private BonoLote.Codigo codigo981() {
-        try {
-            Codigo codigo = codigoService.findByCodigoId(CODIGO_981);
-            return codigo == null ? null : new BonoLote.Codigo(codigo.getCodigoId(), codigo.getNombre());
-        } catch (CodigoException e) {
-            return null;
-        }
+        return getCodigoByIdUseCase.getCodigoById(CODIGO_981)
+                .map(codigo -> new BonoLote.Codigo(codigo.getCodigoId(), codigo.getNombre()))
+                .orElse(null);
     }
 
-    private List<BonoLote.Grupo> grupos(List<CodigoGrupoEntity> grupos) {
-        if (grupos == null) {
-            return List.of();
-        }
-        return grupos.stream()
-                .filter(Objects::nonNull)
-                .map(grupo -> new BonoLote.Grupo(
-                        grupo.getCodigoId() != null ? grupo.getCodigoId()
-                                : grupo.getCodigo() == null ? null : grupo.getCodigo().getCodigoId(),
-                        grupo.getCodigo() == null ? null : grupo.getCodigo().getNombre()))
-                .toList();
+    private List<BonoLote.Grupo> grupos(List<?> grupos) {
+        if (grupos == null) return List.of();
+        return grupos.stream().filter(Objects::nonNull).map(obj -> {
+            var grupo = (um.haberes.core.hexagonal.liquidaciones.codigo_grupo.domain.model.CodigoGrupo) obj;
+            var codigo = grupo.getCodigo();
+            return new BonoLote.Grupo(
+                    grupo.getCodigoId() != null ? grupo.getCodigoId()
+                            : codigo == null ? null : codigo.getCodigoId(),
+                    codigo == null ? null : codigo.getNombre());
+        }).toList();
     }
 
-    private BonoLote.Persona persona(PersonaEntity persona) {
-        if (persona == null) {
-            return null;
-        }
+    private BonoLote.Persona persona(Object obj) {
+        if (obj == null) return null;
+        var persona = (um.haberes.core.hexagonal.personas.persona.domain.model.Persona) obj;
         return new BonoLote.Persona(persona.getLegajoId(), persona.getApellido(), persona.getNombre(),
                 persona.getDocumento() == null ? null : persona.getDocumento().toString(),
                 persona.getCuil(), persona.getDependenciaId(), persona.getAltaAdministrativa());
     }
 
-    private BonoLote.Antiguedad antiguedad(AntiguedadEntity antiguedad) {
-        if (antiguedad == null) {
-            return null;
-        }
-        return new BonoLote.Antiguedad(antiguedad.getMesesDocentes(),
-                antiguedad.getMesesAdministrativos());
+    private BonoLote.Antiguedad antiguedad(Object obj) {
+        if (obj == null) return null;
+        var antiguedad = (um.haberes.core.hexagonal.liquidaciones.antiguedad.domain.model.Antiguedad) obj;
+        return new BonoLote.Antiguedad(antiguedad.getMesesDocentes(), antiguedad.getMesesAdministrativos());
     }
 
     private List<BigDecimal> indices(Long legajoId, Integer anho, Integer mes) {
         try {
-            List<BigDecimal> indices = designacionToolService.indiceAntiguedad(legajoId, anho, mes);
+            List<BigDecimal> indices = getIndiceAntiguedadUseCase.indiceAntiguedad(legajoId, anho, mes);
             return indices == null ? List.of() : indices;
         } catch (RuntimeException e) {
             return List.of();
         }
     }
 
-    private boolean docente(CargoLiquidacionEntity cargo) {
-        return cargo.getCategoria() != null && valor(cargo.getCategoria().getDocente()) == ACTIVO;
+    private boolean docente(Object obj) {
+        var categoria = categoria(obj);
+        return categoria != null && valor(categoria.getDocente()) == ACTIVO;
     }
 
-    private boolean noDocente(CargoLiquidacionEntity cargo) {
-        return cargo.getCategoria() != null && valor(cargo.getCategoria().getNoDocente()) == ACTIVO;
+    private boolean noDocente(Object obj) {
+        var categoria = categoria(obj);
+        return categoria != null && valor(categoria.getNoDocente()) == ACTIVO;
     }
 
-    private BonoLote.CursoCargo curso(CursoCargoEntity curso) {
+    private um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria categoria(Object obj) {
+        var cargo = (um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion) obj;
+        if (cargo.getCategoriaId() == null) return null;
+        try {
+            return getCategoriaByCategoriaIdUseCase.getCategoriaByCategoriaId(cargo.getCategoriaId()).orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private Comparator<Object> cursoOrder() {
+        return Comparator
+                .comparing((Object obj) -> {
+                    var cargo = (um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo) obj;
+                    var curso = cargo.getCursoId() == null ? null
+                            : getCursoByIdUseCase.getCursoById(cargo.getCursoId()).orElse(null);
+                    return curso == null ? null : curso.getFacultadId();
+                }, Comparator.nullsLast(Integer::compareTo))
+                .thenComparing((Object obj) -> {
+                    var cargo = (um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo) obj;
+                    var curso = cargo.getCursoId() == null ? null
+                            : getCursoByIdUseCase.getCursoById(cargo.getCursoId()).orElse(null);
+                    return curso == null ? null : curso.getGeograficaId();
+                }, Comparator.nullsLast(Integer::compareTo))
+                .thenComparing((Object obj) ->
+                        ((um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo) obj).getCargoTipoId(),
+                        Comparator.nullsLast(Integer::compareTo))
+                .thenComparing((Object obj) -> {
+                    var cargo = (um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo) obj;
+                    var curso = cargo.getCursoId() == null ? null
+                            : getCursoByIdUseCase.getCursoById(cargo.getCursoId()).orElse(null);
+                    return curso == null ? null : curso.getNombre();
+                }, Comparator.nullsLast(String::compareTo));
+    }
+
+    private BonoLote.CursoCargo curso(Object obj) {
+        var cargo = (um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo) obj;
+        var curso = cargo.getCursoId() == null ? null
+                : getCursoByIdUseCase.getCursoById(cargo.getCursoId()).orElse(null);
+        var cargoTipo = cargo.getCargoTipoId() == null ? null
+                : getCargoTipoByIdUseCase.getCargoTipoById(cargo.getCargoTipoId()).orElse(null);
         return new BonoLote.CursoCargo(
-                curso.getCargoTipo() == null ? null : curso.getCargoTipo().getNombre(),
-                curso.getCurso() == null ? null : curso.getCurso().getNombre(),
-                curso.getCurso() == null ? null : curso.getCurso().getFacultadId(),
-                valor(curso.getDesarraigo()),
-                curso.getCurso() == null ? 0 : valor(curso.getCurso().getAnual()),
-                curso.getCurso() == null ? 0 : valor(curso.getCurso().getSemestre1()),
-                curso.getCurso() == null ? 0 : valor(curso.getCurso().getSemestre2()),
-                curso.getHorasSemanales());
+                cargoTipo == null ? null : cargoTipo.getNombre(),
+                curso == null ? null : curso.getNombre(),
+                curso == null ? null : curso.getFacultadId(),
+                valor(cargo.getDesarraigo()),
+                curso == null ? 0 : valor(curso.getAnual()),
+                curso == null ? 0 : valor(curso.getSemestre1()),
+                curso == null ? 0 : valor(curso.getSemestre2()),
+                cargo.getHorasSemanales());
     }
 
-    private BonoLote.CargoLiquidado cargo(CargoLiquidacionEntity cargo) {
+    private BonoLote.CargoLiquidado cargo(Object obj) {
+        var cargo = (um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion) obj;
+        var categoria = categoria(obj);
         return new BonoLote.CargoLiquidado(
-                cargo.getDependencia() == null ? null : cargo.getDependencia().getAcronimo(),
-                cargo.getCategoria() == null ? cargo.getCategoriaNombre()
-                        : cargo.getCategoria().getNombre(),
+                acronimoDependencia(cargo.getDependenciaId()),
+                categoria == null ? cargo.getCategoriaNombre() : categoria.getNombre(),
                 cargo.getCategoriaBasico(), cargo.getHorasJornada(), cargo.getJornada());
     }
 
-    private BonoLote.Clase clase(CargoClaseDetalleEntity detalle) {
+    private String acronimoDependencia(Integer dependenciaId) {
+        if (dependenciaId == null) return null;
+        try {
+            return dependenciaUseCase.getDependenciaById(dependenciaId)
+                    .map(dependencia -> dependencia.getAcronimo()).orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private BonoLote.Clase clase(Object obj) {
+        var detalle = (um.haberes.core.hexagonal.liquidaciones.cargo_clase.domain.model.CargoClaseDetalle) obj;
         return new BonoLote.Clase(
                 detalle.getDependencia() == null ? null : detalle.getDependencia().getAcronimo(),
                 detalle.getCargoClase() == null || detalle.getCargoClase().getClase() == null ? null
@@ -278,10 +300,8 @@ public class BonoLoteJpaAdapter implements BonoLoteDataPort {
                 detalle.getValorHora());
     }
 
-    private <T> Map<Long, List<T>> group(List<T> valores, java.util.function.Function<T, Long> key) {
-        if (valores == null) {
-            return Map.of();
-        }
+    private <T> Map<Long, List<T>> group(List<T> valores, Function<T, Long> key) {
+        if (valores == null) return Map.of();
         return valores.stream()
                 .filter(Objects::nonNull)
                 .filter(valor -> key.apply(valor) != null)

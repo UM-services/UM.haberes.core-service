@@ -1,6 +1,7 @@
 package um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 import lombok.AllArgsConstructor;
@@ -8,8 +9,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 
 @Getter
 @Setter
@@ -55,9 +54,11 @@ public class Liquidacion {
     @Builder.Default
     private String liquida = "";
 
-    private Persona persona;
+    private PersonaLiquidacion persona;
 
-    private Dependencia dependencia;
+    private DependenciaLiquidacion dependencia;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 
     public String key() {
         return String.valueOf(legajoId) + "." + anho + "." + mes;

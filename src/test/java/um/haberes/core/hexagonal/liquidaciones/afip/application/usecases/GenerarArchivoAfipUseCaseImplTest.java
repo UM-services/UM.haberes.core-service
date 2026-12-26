@@ -12,15 +12,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.ActividadPeriodoView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.ports.out.ActividadGateway;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.ItemLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.PersonaFiscalItemView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.ports.out.ItemGateway;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.ports.out.LiquidacionAfipGateway;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.LiquidacionFiscalView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.PersonaFiscalView;
 import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.ArchivoAfip;
 import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.VarianteAfip;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.model.ActividadEntity;
-import um.haberes.core.service.ActividadService;
 
 @ExtendWith(MockitoExtension.class)
 class GenerarArchivoAfipUseCaseImplTest {
@@ -29,25 +30,24 @@ class GenerarArchivoAfipUseCaseImplTest {
     private static final Integer MES = 9;
 
     @Mock
-    private ItemService itemService;
+    private ItemGateway itemGateway;
 
     @Mock
-    private LiquidacionService liquidacionService;
+    private LiquidacionAfipGateway liquidacionCrossSlice;
 
     @Mock
-    private ActividadService actividadService;
+    private ActividadGateway actividadGateway;
 
     @InjectMocks
     private GenerarArchivoAfipUseCaseImpl useCase;
 
     @Test
     void generaSicoreConRetencionYDevolucionYOmitaSinPersona() {
-        when(itemService.getItemsByCodigo(81, ANHO, MES))
-                .thenReturn(List.of(item(1L, 81, "100.50", persona(1L, "20-12345678-9"))));
-        when(itemService.getItemsByCodigo(88, ANHO, MES))
-                .thenReturn(List.of(item(2L, 88, "50.25", persona(2L, "20123456789"))));
-        when(itemService.getItemsByCodigo(90, ANHO, MES))
-                .thenReturn(List.of(item(3L, 90, "10.00", null)));
+        when(itemGateway.porCodigos(List.of(81, 88, 90), ANHO, MES))
+                .thenReturn(List.of(
+                        item(1L, 81, "100.50", persona(1L, "20-12345678-9")),
+                        item(2L, 88, "50.25", persona(2L, "20123456789")),
+                        item(3L, 90, "10.00", null)));
 
         ArchivoAfip archivo = useCase.generar(ANHO, MES, VarianteAfip.SICORE);
 
@@ -72,11 +72,11 @@ class GenerarArchivoAfipUseCaseImplTest {
 
     @Test
     void generaRegistralDocenteSoloConActividadDocente() {
-        when(liquidacionService.getLiquidacionesByPeriodo(ANHO, MES)).thenReturn(List.of(
+        when(liquidacionCrossSlice.porPeriodoFiscal(ANHO, MES)).thenReturn(List.of(
                 liquidacion(1L, persona(1L, "20111111111")),
                 liquidacion(2L, persona(2L, "20222222222")),
                 liquidacion(3L, persona(3L, "20333333333"))));
-        when(actividadService.findAllByAnhoAndMes(ANHO, MES)).thenReturn(List.of(
+        when(actividadGateway.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 actividad(1L, (byte) 1),
                 actividad(2L, (byte) 0)));
 
@@ -95,10 +95,10 @@ class GenerarArchivoAfipUseCaseImplTest {
 
     @Test
     void generaRegistralNoDocenteConConvenioYCategoria() {
-        when(liquidacionService.getLiquidacionesByPeriodo(ANHO, MES)).thenReturn(List.of(
+        when(liquidacionCrossSlice.porPeriodoFiscal(ANHO, MES)).thenReturn(List.of(
                 liquidacion(1L, persona(1L, "20111111111")),
                 liquidacion(2L, persona(2L, "20222222222"))));
-        when(actividadService.findAllByAnhoAndMes(ANHO, MES)).thenReturn(List.of(
+        when(actividadGateway.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 actividad(1L, (byte) 1),
                 actividad(2L, (byte) 0)));
 
@@ -114,35 +114,23 @@ class GenerarArchivoAfipUseCaseImplTest {
         assertThat(linea.substring(100, 106)).isEqualTo("026519");
     }
 
-    private Item item(Long legajoId, Integer codigoId, String importe, Persona persona) {
-        return Item.builder()
-                .legajoId(legajoId)
-                .codigoId(codigoId)
-                .importe(new BigDecimal(importe))
-                .persona(persona)
-                .build();
+    private ItemLiquidacionView item(Long legajoId, Integer codigoId, String importe, PersonaFiscalView persona) {
+        PersonaFiscalItemView itemPersona = persona == null ? null : new PersonaFiscalItemView(
+                persona.legajoId(), persona.cuil(), persona.apellido(), persona.nombre(), persona.estado(),
+                persona.estadoAfip(), persona.situacionAfip(), persona.actividadAfip(),
+                persona.localidadAfip(), persona.modeloContratacionAfip(), persona.obraSocial());
+        return new ItemLiquidacionView(legajoId, ANHO, MES, codigoId, null, new BigDecimal(importe), itemPersona);
     }
 
-    private Liquidacion liquidacion(Long legajoId, Persona persona) {
-        return Liquidacion.builder()
-                .legajoId(legajoId)
-                .persona(persona)
-                .build();
+    private LiquidacionFiscalView liquidacion(Long legajoId, PersonaFiscalView persona) {
+        return new LiquidacionFiscalView(legajoId, persona);
     }
 
-    private Persona persona(Long legajoId, String cuil) {
-        return Persona.builder()
-                .legajoId(legajoId)
-                .apellido("Pérez")
-                .nombre("Ana")
-                .cuil(cuil)
-                .build();
+    private PersonaFiscalView persona(Long legajoId, String cuil) {
+        return new PersonaFiscalView(legajoId, cuil, "Pérez", "Ana", 0, 0, 0, null, null, null, null);
     }
 
-    private ActividadEntity actividad(Long legajoId, byte docente) {
-        ActividadEntity actividad = new ActividadEntity();
-        actividad.setLegajoId(legajoId);
-        actividad.setDocente(docente);
-        return actividad;
+    private ActividadPeriodoView actividad(Long legajoId, byte docente) {
+        return new ActividadPeriodoView(legajoId, docente);
     }
 }

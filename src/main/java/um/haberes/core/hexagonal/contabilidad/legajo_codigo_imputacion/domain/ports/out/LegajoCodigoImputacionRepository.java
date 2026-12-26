@@ -13,6 +13,9 @@ public interface LegajoCodigoImputacionRepository {
     List<LegajoCodigoImputacion> findByLegajoAndCodigos(Long legajoId, Integer anho, Integer mes,
             List<Integer> codigoIds);
 
+    List<LegajoCodigoImputacion> findByLegajosAndCodigos(List<Long> legajoIds, Integer anho, Integer mes,
+            List<Integer> codigoIds);
+
     void deleteAllByLegajo(Long legajoId, Integer anho, Integer mes);
 
     void deleteAllByPeriodo(Integer anho, Integer mes);

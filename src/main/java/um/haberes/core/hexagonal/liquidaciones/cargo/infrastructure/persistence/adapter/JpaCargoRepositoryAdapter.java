@@ -14,6 +14,8 @@ import um.haberes.core.hexagonal.liquidaciones.cargo.domain.ports.out.CargoRepos
 import um.haberes.core.hexagonal.liquidaciones.cargo.infrastructure.persistence.entity.CargoEntity;
 import um.haberes.core.hexagonal.liquidaciones.cargo.infrastructure.persistence.mapper.CargoMapper;
 import um.haberes.core.hexagonal.liquidaciones.cargo.infrastructure.persistence.repository.JpaCargoRepository;
+import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.in.GetCategoriasDocentesUseCase;
+import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.in.GetCategoriasNoDocentesUseCase;
 import um.haberes.core.util.Periodo;
 
 @Component
@@ -22,6 +24,8 @@ public class JpaCargoRepositoryAdapter implements CargoRepository {
 
     private final JpaCargoRepository jpaCargoRepository;
     private final CargoMapper cargoMapper;
+    private final GetCategoriasDocentesUseCase getCategoriasDocentesUseCase;
+    private final GetCategoriasNoDocentesUseCase getCategoriasNoDocentesUseCase;
 
     @Override
     public Cargo save(Cargo cargo) {
@@ -41,32 +45,48 @@ public class JpaCargoRepositoryAdapter implements CargoRepository {
     @Override
     public List<Cargo> findAllVigentesByLegajoIdAndAnhoAndMesAndCategoriaDocente(Long legajoId, Integer anho,
             Integer mes, Byte docente) {
+        List<Integer> categoriaIds = categoriaIds(getCategoriasDocentesUseCase.getCategoriasDocentes());
+        if (categoriaIds.isEmpty()) {
+            return List.of();
+        }
         OffsetDateTime firstDay = Periodo.firstDay(anho, mes);
         OffsetDateTime lastDay = Periodo.lastDay(anho, mes);
         return toDomainList(Stream.concat(
-                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaIsNullAndCategoriaDocente(
-                        legajoId, firstDay, docente).stream(),
-                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaGreaterThanEqualAndCategoriaDocente(
-                        legajoId, firstDay, lastDay, docente).stream())
+                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaIsNullAndCategoriaIdIn(
+                        legajoId, firstDay, categoriaIds).stream(),
+                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaGreaterThanEqualAndCategoriaIdIn(
+                        legajoId, firstDay, lastDay, categoriaIds).stream())
                 .collect(Collectors.toList()));
     }
 
     @Override
     public List<Cargo> findAllVigentesByLegajoIdAndAnhoAndMesAndCategoriaNoDocente(Long legajoId, Integer anho,
             Integer mes, Byte noDocente) {
+        List<Integer> categoriaIds = categoriaIds(getCategoriasNoDocentesUseCase.getCategoriasNoDocentes());
+        if (categoriaIds.isEmpty()) {
+            return List.of();
+        }
         OffsetDateTime firstDay = Periodo.firstDay(anho, mes);
         OffsetDateTime lastDay = Periodo.lastDay(anho, mes);
         return toDomainList(Stream.concat(
-                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaIsNullAndCategoriaNoDocente(
-                        legajoId, firstDay, noDocente).stream(),
-                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaGreaterThanEqualAndCategoriaNoDocente(
-                        legajoId, firstDay, lastDay, noDocente).stream())
+                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaIsNullAndCategoriaIdIn(
+                        legajoId, firstDay, categoriaIds).stream(),
+                jpaCargoRepository.findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaGreaterThanEqualAndCategoriaIdIn(
+                        legajoId, firstDay, lastDay, categoriaIds).stream())
                 .collect(Collectors.toList()));
     }
 
     @Override
     public void deleteByCargoId(Long cargoId) {
         jpaCargoRepository.deleteByCargoId(cargoId);
+    }
+
+    private List<Integer> categoriaIds(List<um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria> categorias) {
+        return categorias.stream()
+                .map(um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria::getCategoriaId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     private List<Cargo> toDomainList(List<CargoEntity> entities) {

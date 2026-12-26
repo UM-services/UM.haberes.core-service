@@ -6,11 +6,11 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ProcesoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResultadoProcesoIndividual;
@@ -20,17 +20,17 @@ import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.in.Liquid
 @RequiredArgsConstructor
 public class LiquidarIndividualUseCaseImpl implements LiquidarIndividualUseCase {
 
-    private final LiquidacionCrossSlice liquidacionCrossSlice;
+    private final LiquidacionGateway liquidacionGateway;
 
-    private final NovedadCrossSlice novedadCrossSlice;
+    private final NovedadGateway novedadCrossSlice;
 
-    private final ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private final ProcesoLiquidacionGateway procesoLiquidacionCrossSlice;
 
     private final LiquidacionIndividualReglas reglas;
 
     @Override
     public ResultadoProcesoIndividual liquidar(Long legajoId, Integer anho, Integer mes, boolean forzar) {
-        Optional<LiquidacionView> liquidacion = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> liquidacion = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
 
         Optional<ResultadoProcesoIndividual> bloqueo = reglas.bloquearSiCorresponde(liquidacion, forzar);
         if (bloqueo.isPresent()) {
@@ -45,7 +45,8 @@ public class LiquidarIndividualUseCaseImpl implements LiquidarIndividualUseCase 
             return persona.get();
         }
         List<NovedadView> novedades = novedadCrossSlice.porLegajo(legajoId, anho, mes);
-        if (!reglas.periodoLiquidable(legajoId, anho, mes, novedades)) {
+        if (!reglas.periodoLiquidable(legajoId, anho, mes,
+                novedades.stream().map(NovedadView::codigoId).toList())) {
             return ResultadoProcesoIndividual.de(EstadoProcesoIndividual.PERIODO_NO_LIQUIDABLE,
                     "El período no tiene cargos ni novedades liquidables.");
         }
@@ -53,7 +54,7 @@ public class LiquidarIndividualUseCaseImpl implements LiquidarIndividualUseCase 
         procesoLiquidacionCrossSlice.liquidar(legajoId, anho, mes, forzar);
 
         // El motor no informa el motivo: se verifica el efecto antes de declarar éxito.
-        if (liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes).isEmpty()) {
+        if (liquidacionGateway.porClaveUnica(legajoId, anho, mes).isEmpty()) {
             return ResultadoProcesoIndividual.de(EstadoProcesoIndividual.NO_LIQUIDABLE,
                     "No se generó la liquidación del legajo; revise los datos del período.");
         }

@@ -9,10 +9,15 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.hexagonal.liquidaciones.novedad.application.service.NovedadService;
-import um.haberes.core.hexagonal.liquidaciones.novedad.domain.model.Novedad;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.ControlSijpGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.ControlSijpView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.ItemLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.ItemGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.LegajoControlSijpGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.LegajoControlSijpView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.NovedadFiscalView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.PersonaFiscalSijpView;
 import um.haberes.core.hexagonal.liquidaciones.sijp.application.exception.SijpException;
 import um.haberes.core.hexagonal.liquidaciones.sijp.application.exception.SijpSinControlException;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.ArchivoSijp;
@@ -20,11 +25,7 @@ import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.RegistroSijp;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.VarianteSijp;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.layout.SijpLayout;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.in.GenerarArchivoSijpUseCase;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.model.LegajoControlEntity;
-import um.haberes.core.service.ControlService;
-import um.haberes.core.service.LegajoControlService;
+
 
 /**
  * Genera el archivo SIJP de un período replicando {@code frmGenSIJP} del legacy.
@@ -56,23 +57,23 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
     private static final String PROVINCIA_LOCALIDAD = "Mendoza-Gran Mendoza";
     private static final int MAX_LEGAJOS_EN_MENSAJE = 20;
 
-    private final LegajoControlService legajoControlService;
-    private final ControlService controlService;
-    private final ItemService itemService;
-    private final NovedadService novedadService;
+    private final LegajoControlSijpGateway legajoControlCrossSlice;
+    private final ControlSijpGateway controlCrossSlice;
+    private final ItemGateway itemGateway;
+    private final NovedadGateway novedadGateway;
 
     @Override
     public ArchivoSijp generar(Integer anho, Integer mes, VarianteSijp variante) {
         validarPeriodo(anho, mes);
         VarianteSijp varianteSegura = variante == null ? VarianteSijp.NORMAL : variante;
 
-        ControlEntity control = controlService.findByPeriodoOpcional(anho, mes)
+        ControlSijpView control = controlCrossSlice.porPeriodoSijp(anho, mes)
                 .orElseThrow(() -> new SijpSinControlException(anho, mes));
-        if (control.getFechaHasta() == null) {
+        if (control.fechaHasta() == null) {
             throw new SijpException("El control del período " + anho + "/" + mes + " no tiene fecha hasta");
         }
 
-        List<LegajoControlEntity> legajos = legajoControlService.findAllLiquidadoByPeriodo(anho, mes);
+        List<LegajoControlSijpView> legajos = legajoControlCrossSlice.liquidadosSijp(anho, mes);
         if (legajos.isEmpty()) {
             throw new SijpException("No hay legajos liquidados en el período " + anho + "/" + mes);
         }
@@ -83,11 +84,11 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
         BigDecimal coeficiente = coeficiente(control);
 
         StringBuilder contenido = new StringBuilder(legajos.size() * (SijpLayout.LONGITUD_LINEA + 2));
-        for (LegajoControlEntity legajo : legajos) {
-            Long legajoId = legajo.getLegajoId();
+        for (LegajoControlSijpView legajo : legajos) {
+            Long legajoId = legajo.legajoId();
             Map<Integer, BigDecimal> importes = importesPorLegajo.getOrDefault(legajoId, Map.of());
             boolean aplicaEtec = tieneJubilacionSecundario(importes);
-            RegistroSijp registro = construirRegistro(legajo.getPersona(), importes,
+            RegistroSijp registro = construirRegistro(legajo.persona(), importes,
                     novedades.getOrDefault(legajoId, BigDecimal.ZERO), aplicaEtec, coeficiente, control,
                     varianteSegura);
             contenido.append(SijpLayout.render(registro)).append(SijpLayout.FIN_LINEA);
@@ -110,17 +111,17 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
         }
     }
 
-    private void validarLegajos(List<LegajoControlEntity> legajos) {
+    private void validarLegajos(List<LegajoControlSijpView> legajos) {
         List<Long> sinPersona = legajos.stream()
-                .filter(legajo -> legajo.getPersona() == null)
-                .map(LegajoControlEntity::getLegajoId)
+                .filter(legajo -> legajo.persona() == null)
+                .map(LegajoControlSijpView::legajoId)
                 .toList();
         if (!sinPersona.isEmpty()) {
             throw new SijpException("Legajos sin persona: " + detalleLegajos(sinPersona));
         }
         List<Long> sinCuil = legajos.stream()
-                .filter(legajo -> normalizarCuil(legajo.getPersona()) == null)
-                .map(LegajoControlEntity::getLegajoId)
+                .filter(legajo -> normalizarCuil(legajo.persona()) == null)
+                .map(LegajoControlSijpView::legajoId)
                 .toList();
         if (!sinCuil.isEmpty()) {
             throw new SijpException("Legajos sin CUIL válido (11 dígitos): " + detalleLegajos(sinCuil));
@@ -129,25 +130,26 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
 
     private Map<Long, Map<Integer, BigDecimal>> importesPorLegajo(Integer anho, Integer mes) {
         Map<Long, Map<Integer, BigDecimal>> resultado = new HashMap<>();
-        for (Item item : itemService.getItemsByPeriodo(anho, mes)) {
-            if (item.getLegajoId() == null || item.getCodigoId() == null) {
+        for (ItemLiquidacionView item : itemGateway.porPeriodo(anho, mes)) {
+            if (item.legajoId() == null || item.codigoId() == null) {
                 continue;
             }
-            BigDecimal importe = item.getImporte() == null ? BigDecimal.ZERO : item.getImporte();
-            resultado.computeIfAbsent(item.getLegajoId(), clave -> new HashMap<>())
-                    .merge(item.getCodigoId(), importe, BigDecimal::add);
+            BigDecimal importe = item.importe() == null ? BigDecimal.ZERO : item.importe();
+            resultado.computeIfAbsent(item.legajoId(), clave -> new HashMap<>())
+                    .merge(item.codigoId(), importe, BigDecimal::add);
         }
         return resultado;
     }
 
     private Map<Long, BigDecimal> novedadesDiasNoTrabajados(Integer anho, Integer mes) {
         Map<Long, BigDecimal> resultado = new HashMap<>();
-        for (Novedad novedad : novedadService.findAllByCodigo(CODIGO_NOVEDAD_DIAS_NO_TRABAJADOS, anho, mes)) {
-            if (novedad.getLegajoId() == null || novedad.getDependenciaId() != null) {
+        for (NovedadFiscalView novedad
+                : novedadGateway.porCodigo(CODIGO_NOVEDAD_DIAS_NO_TRABAJADOS, anho, mes)) {
+            if (novedad.legajoId() == null || novedad.dependenciaId() != null) {
                 continue;
             }
-            BigDecimal importe = novedad.getImporte() == null ? BigDecimal.ZERO : novedad.getImporte();
-            resultado.merge(novedad.getLegajoId(), importe, BigDecimal::add);
+            BigDecimal importe = novedad.importe() == null ? BigDecimal.ZERO : novedad.importe();
+            resultado.merge(novedad.legajoId(), importe, BigDecimal::add);
         }
         return resultado;
     }
@@ -157,13 +159,13 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
                 .compareTo(BigDecimal.ZERO) > 0;
     }
 
-    private BigDecimal coeficiente(ControlEntity control) {
-        int mesLiquidacion = control.getFechaHasta().getMonthValue();
+    private BigDecimal coeficiente(ControlSijpView control) {
+        int mesLiquidacion = control.fechaHasta().getMonthValue();
         return mesLiquidacion == 6 || mesLiquidacion == 12 ? new BigDecimal("1.5") : BigDecimal.ONE;
     }
 
-    private RegistroSijp construirRegistro(PersonaEntity persona, Map<Integer, BigDecimal> items,
-            BigDecimal novedad18, boolean aplicaEtec, BigDecimal coeficiente, ControlEntity control,
+    private RegistroSijp construirRegistro(PersonaFiscalSijpView persona, Map<Integer, BigDecimal> items,
+            BigDecimal novedad18, boolean aplicaEtec, BigDecimal coeficiente, ControlSijpView control,
             VarianteSijp variante) {
 
         boolean normal = variante == VarianteSijp.NORMAL;
@@ -177,10 +179,10 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
                 ? totalRemunerativo.add(totalNoRemunerativo)
                 : totalRemunerativo.subtract(incremento);
 
-        BigDecimal maximo1 = control.getMaximo1sijp().multiply(coeficiente);
-        BigDecimal maximo4 = control.getMaximo4sijp().multiply(coeficiente);
-        BigDecimal maximo5 = control.getMaximo5sijp().multiply(coeficiente);
-        BigDecimal minimo = control.getMinimoAporte() == null ? BigDecimal.ZERO : control.getMinimoAporte();
+        BigDecimal maximo1 = control.maximo1sijp().multiply(coeficiente);
+        BigDecimal maximo4 = control.maximo4sijp().multiply(coeficiente);
+        BigDecimal maximo5 = control.maximo5sijp().multiply(coeficiente);
+        BigDecimal minimo = control.minimoAporte() == null ? BigDecimal.ZERO : control.minimoAporte();
         BigDecimal piso = minimo.multiply(coeficiente);
         BigDecimal mitadMinimo = minimo.movePointLeft(1);
 
@@ -231,7 +233,7 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
                 ? totalNoRemunerativo.subtract(incremento)
                 : BigDecimal.ZERO;
         int tipoEmpleado = TIPO_EMPLEADO_NORMAL;
-        int actividad = valor(persona.getActividadAfip());
+        int actividad = valor(persona.actividadAfip());
 
         if (!normal && aplicaEtec) {
             tipoEmpleado = TIPO_EMPLEADO_ETEC;
@@ -244,23 +246,23 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
             incrementoSalarial = BigDecimal.ZERO;
         }
 
-        int situacion = persona.getSituacionAfip();
-        if (persona.getEstado() == 9) {
+        int situacion = persona.situacionAfip();
+        if (persona.estado() == 9) {
             situacion = 1;
         }
 
         return RegistroSijp.builder()
                 .cuil(normalizarCuil(persona))
-                .apellidoNombre(persona.getApellidoNombre())
+                .apellidoNombre(persona.apellidoNombre())
                 .conyuge(0)
                 .cantidadHijos(0)
                 .codigoSituacion(situacion)
-                .codigoCondicion(persona.getEstadoAfip())
+                .codigoCondicion(persona.estadoAfip())
                 .codigoActividad(actividad)
-                .codigoZona(valor(persona.getLocalidadAfip()))
+                .codigoZona(valor(persona.localidadAfip()))
                 .porcentajeAporteAdicionalSs(BigDecimal.ZERO)
-                .codigoModalidadContratacion(valor(persona.getModeloContratacionAfip()))
-                .codigoObraSocial(persona.getObraSocial() == null ? 0L : persona.getObraSocial())
+                .codigoModalidadContratacion(valor(persona.modeloContratacionAfip()))
+                .codigoObraSocial(persona.obraSocial() == null ? 0L : persona.obraSocial())
                 .cantidadAdherentes(0)
                 .remuneracionTotal(total)
                 .remuneracionImponible1(imponible1)
@@ -317,11 +319,11 @@ public class GenerarArchivoSijpUseCaseImpl implements GenerarArchivoSijpUseCase 
         return items.getOrDefault(codigoId, BigDecimal.ZERO);
     }
 
-    private String normalizarCuil(PersonaEntity persona) {
-        if (persona == null || persona.getCuil() == null) {
+    private String normalizarCuil(PersonaFiscalSijpView persona) {
+        if (persona == null || persona.cuil() == null) {
             return null;
         }
-        String digitos = persona.getCuil().replaceAll("\\D", "");
+        String digitos = persona.cuil().replaceAll("\\D", "");
         return digitos.length() == 11 ? digitos : null;
     }
 

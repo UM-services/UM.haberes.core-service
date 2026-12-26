@@ -11,7 +11,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.dto.DependenciaResponse;
 
 @Getter
 @Setter
@@ -64,7 +63,7 @@ public class PersonaResponse {
 
     private Integer dependenciaId;
 
-    private DependenciaResponse dependencia;
+    private DependenciaPersonaResponse dependencia;
 
     private String salida;
 

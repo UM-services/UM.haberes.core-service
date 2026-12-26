@@ -33,6 +33,14 @@ public class JpaLegajoCargoClaseImputacionRepositoryAdapter implements LegajoCar
     }
 
     @Override
+    public List<LegajoCargoClaseImputacion> findByLegajos(List<Long> legajoIds, Integer anho, Integer mes) {
+        if (legajoIds == null || legajoIds.isEmpty()) return List.of();
+        return jpaLegajoCargoClaseImputacionRepository.findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes).stream()
+                .map(legajoCargoClaseImputacionMapper::toDomain)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public void deleteAllByLegajo(Long legajoId, Integer anho, Integer mes) {
         jpaLegajoCargoClaseImputacionRepository.deleteAllByLegajoIdAndAnhoAndMes(legajoId, anho, mes);
     }

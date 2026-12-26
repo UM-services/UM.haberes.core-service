@@ -21,4 +21,10 @@ public class FindLegajoCodigoImputacionesByLegajoAndCodigosUseCaseImpl
             Integer mes, List<Integer> codigoIds) {
         return legajoCodigoImputacionRepository.findByLegajoAndCodigos(legajoId, anho, mes, codigoIds);
     }
+
+    @Override
+    public List<LegajoCodigoImputacion> findLegajoCodigoImputacionesByLegajosAndCodigos(List<Long> legajoIds,
+            Integer anho, Integer mes, List<Integer> codigoIds) {
+        return legajoCodigoImputacionRepository.findByLegajosAndCodigos(legajoIds, anho, mes, codigoIds);
+    }
 }

@@ -8,9 +8,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 
 @Getter
 @Setter
@@ -55,9 +52,59 @@ public class CargoLiquidacion {
 
     private String situacion;
 
-    private Persona persona;
+    private PersonaResumen persona;
 
-    private Dependencia dependencia;
+    private DependenciaDatos dependencia;
 
-    private Categoria categoria;
+    private CategoriaLiquidacion categoria;
+
+    @Getter
+    @Setter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DependenciaDatos {
+        private Integer dependenciaId;
+        @Builder.Default
+        private String nombre = "";
+        @Builder.Default
+        private String acronimo = "";
+        private Integer facultadId;
+        private Integer geograficaId;
+        private FacultadDatos facultad;
+        private GeograficaDatos geografica;
+
+        public String getSedeKey() {
+            return String.valueOf(facultadId) + "." + geograficaId;
+        }
+    }
+
+    @Getter
+    @Setter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class FacultadDatos {
+        private Integer facultadId;
+        private String nombre;
+        private String reducido;
+        private String server;
+        private String backendServer;
+        private Integer backendPort;
+        private String dbName;
+        private String dsn;
+    }
+
+    @Getter
+    @Setter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class GeograficaDatos {
+        private Integer geograficaId;
+        private String nombre;
+        private String reducido;
+        private BigDecimal desarraigo;
+        private Integer geograficaIdReemplazo;
+    }
 }

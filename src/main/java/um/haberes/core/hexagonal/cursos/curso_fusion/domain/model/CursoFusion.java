@@ -5,12 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.cursos.cargo_tipo.domain.model.CargoTipo;
-import um.haberes.core.hexagonal.cursos.designacion_tipo.domain.model.DesignacionTipo;
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
-import um.haberes.core.hexagonal.geografica.domain.model.Geografica;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 
 @Getter
 @Setter
@@ -39,15 +33,15 @@ public class CursoFusion {
 
     private Integer categoriaId;
 
-    private Persona persona;
+    private PersonaResumen persona;
 
-    private Facultad facultad;
+    private FacultadResumen facultad;
 
-    private Geografica geografica;
+    private GeograficaResumen geografica;
 
-    private CargoTipo cargoTipo;
+    private CargoTipoResumen cargoTipo;
 
-    private DesignacionTipo designacionTipo;
+    private DesignacionTipoResumen designacionTipo;
 
-    private Categoria categoria;
+    private CategoriaResumen categoria;
 }

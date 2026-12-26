@@ -32,16 +32,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
-import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
-import um.haberes.core.hexagonal.geografica.domain.model.Geografica;
-import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
 import um.haberes.core.hexagonal.personas.persona_facultad.application.service.PersonaFacultadService;
+import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.DependenciaResumen;
+import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.FacultadResumen;
+import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.GeograficaResumen;
 import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.PersonaFacultad;
+import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.PersonaResumen;
 import um.haberes.core.hexagonal.personas.persona_facultad.infrastructure.web.mapper.PersonaFacultadDtoMapper;
 
 /**
@@ -90,10 +86,7 @@ class PersonaFacultadLegacyContractTest {
 
     @BeforeEach
     void setUp() {
-        FacultadDtoMapper facultadDtoMapper = new FacultadDtoMapper();
-        PersonaDtoMapper personaDtoMapper = new PersonaDtoMapper(
-                new DependenciaDtoMapper(facultadDtoMapper, new GeograficaDtoMapper()));
-        PersonaFacultadDtoMapper dtoMapper = new PersonaFacultadDtoMapper(personaDtoMapper, facultadDtoMapper);
+        PersonaFacultadDtoMapper dtoMapper = new PersonaFacultadDtoMapper();
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new PersonaFacultadController(service, dtoMapper))
                 .build();
@@ -168,7 +161,7 @@ class PersonaFacultadLegacyContractTest {
     }
 
     private PersonaFacultad sample() {
-        Facultad facultad = Facultad.builder()
+        FacultadResumen facultad = FacultadResumen.builder()
                 .facultadId(FACULTAD)
                 .nombre("INGENIERIA")
                 .reducido("ING")
@@ -178,22 +171,24 @@ class PersonaFacultadLegacyContractTest {
                 .dbName("haberes")
                 .dsn("dsn")
                 .build();
-        Geografica geografica = Geografica.builder()
+        GeograficaResumen geografica = GeograficaResumen.builder()
                 .geograficaId(1)
                 .nombre("CENTRAL")
                 .reducido("C")
                 .desarraigo(BigDecimal.ZERO)
                 .build();
-        Dependencia dependencia = Dependencia.builder()
+        DependenciaResumen dependencia = DependenciaResumen.builder()
                 .dependenciaId(7)
                 .nombre("SISTEMAS")
                 .acronimo("SIS")
                 .facultadId(FACULTAD)
                 .geograficaId(1)
-                .facultad(facultad)
-                .geografica(geografica)
+                .facultad(FacultadResumen.builder().facultadId(FACULTAD).nombre("INGENIERIA")
+                        .reducido("ING").build())
+                .geografica(GeograficaResumen.builder().geograficaId(1).nombre("CENTRAL")
+                        .reducido("C").build())
                 .build();
-        Persona persona = Persona.builder()
+        PersonaResumen persona = PersonaResumen.builder()
                 .legajoId(LEGAJO)
                 .documento(new BigDecimal("30111222"))
                 .apellido("PEREZ")

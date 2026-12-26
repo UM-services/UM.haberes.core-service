@@ -5,9 +5,9 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ProcesoLiquidacionGateway;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResultadoProcesoIndividual;
@@ -17,15 +17,15 @@ import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.in.Elimin
 @RequiredArgsConstructor
 public class EliminarLiquidacionIndividualUseCaseImpl implements EliminarLiquidacionIndividualUseCase {
 
-    private final LiquidacionCrossSlice liquidacionCrossSlice;
+    private final LiquidacionGateway liquidacionGateway;
 
-    private final ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private final ProcesoLiquidacionGateway procesoLiquidacionCrossSlice;
 
     private final LiquidacionIndividualReglas reglas;
 
     @Override
     public ResultadoProcesoIndividual eliminar(Long legajoId, Integer anho, Integer mes, boolean forzar) {
-        Optional<LiquidacionView> liquidacion = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> liquidacion = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
         if (liquidacion.isEmpty()) {
             return ResultadoProcesoIndividual.de(EstadoProcesoIndividual.SIN_LIQUIDACION,
                     "No hay liquidación para eliminar en el período.");
@@ -37,7 +37,7 @@ public class EliminarLiquidacionIndividualUseCaseImpl implements EliminarLiquida
 
         procesoLiquidacionCrossSlice.eliminarLiquidacion(legajoId, anho, mes, forzar);
 
-        if (liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes).isPresent()) {
+        if (liquidacionGateway.porClaveUnica(legajoId, anho, mes).isPresent()) {
             return ResultadoProcesoIndividual.de(EstadoProcesoIndividual.NO_ELIMINADA,
                     "La liquidación no se pudo eliminar; revise el bloqueo del período.");
         }

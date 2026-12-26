@@ -3,7 +3,6 @@ package um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.persistenc
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.liquidaciones.afip_concepto_sueldo.infrastructure.persistence.mapper.AfipConceptoSueldoMapper;
 import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
 import um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.persistence.entity.CodigoEntity;
 
@@ -47,7 +46,9 @@ public class CodigoMapper {
                 .afipConceptoSueldoPrimerSemestre(
                         afipConceptoSueldoMapper.toDomain(entity.getAfipConceptoSueldoPrimerSemestre()))
                 .afipConceptoSueldoSegundoSemestre(
-                        afipConceptoSueldoMapper.toDomain(entity.getAfipConceptoSueldoSegundoSemestre()));
+                        afipConceptoSueldoMapper.toDomain(entity.getAfipConceptoSueldoSegundoSemestre()))
+                .created(entity.getCreated())
+                .updated(entity.getUpdated());
         if (entity.getNombre() != null) {
             builder.nombre(entity.getNombre());
         }

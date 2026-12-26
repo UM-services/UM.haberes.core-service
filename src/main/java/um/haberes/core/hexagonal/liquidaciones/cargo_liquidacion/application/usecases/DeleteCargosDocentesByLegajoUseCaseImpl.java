@@ -13,8 +13,8 @@ import um.haberes.core.audit.AuditBulkService;
 import um.haberes.core.audit.BulkContext;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.in.DeleteCargosDocentesByLegajoUseCase;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionRepository;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CategoriaGeneracionGateway;
 
 @Component
 @RequiredArgsConstructor
@@ -23,16 +23,16 @@ public class DeleteCargosDocentesByLegajoUseCaseImpl implements DeleteCargosDoce
     private static final String SITUACION_ACTIVA = "A";
 
     private final CargoLiquidacionRepository cargoLiquidacionRepository;
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaGeneracionGateway categoriaGateway;
     private final AuditBulkService auditBulk;
 
     @Transactional
     @Override
     public void deleteCargosDocentesByLegajo(Long legajoId, Integer anho, Integer mes) {
-        List<Integer> categoriaIds = categoriaRepository.findAllByDocente((byte) 1).stream()
+        List<Integer> categoriaIds = categoriaGateway.docentes().stream()
                 .filter(categoria -> categoria.getPuntos() == null
                         || categoria.getPuntos().compareTo(BigDecimal.ZERO) == 0)
-                .map(Categoria::getCategoriaId)
+                .map(CategoriaLiquidacion::getCategoriaId)
                 .collect(Collectors.toList());
         try (AuditBulkScope ignored = auditBulk.begin(
                 BulkContext.of("borrado-cargos-docentes", anho, mes, legajoId))) {

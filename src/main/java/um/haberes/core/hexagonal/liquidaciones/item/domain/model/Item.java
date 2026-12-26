@@ -7,8 +7,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 import um.haberes.core.util.Jsonifyable;
 
 @Getter
@@ -34,9 +32,9 @@ public class Item implements Jsonifyable {
     @Builder.Default
     private BigDecimal importe = BigDecimal.ZERO;
 
-    private Codigo codigo;
+    private CodigoItem codigo;
 
-    private Persona persona;
+    private PersonaItem persona;
 
     public String legajoKey() {
         return String.valueOf(legajoId) + "." + anho + "." + mes + "." + codigoId;

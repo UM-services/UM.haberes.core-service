@@ -55,8 +55,7 @@ class PersonaControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new PersonaController(service,
-                new PersonaDtoMapper(new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper())),
+        controller = new PersonaController(service, new PersonaDtoMapper(),
                 partialUpdatePersonaUseCase);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }

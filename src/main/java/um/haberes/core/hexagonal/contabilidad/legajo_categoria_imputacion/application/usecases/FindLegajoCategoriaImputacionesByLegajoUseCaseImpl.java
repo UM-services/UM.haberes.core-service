@@ -21,4 +21,10 @@ public class FindLegajoCategoriaImputacionesByLegajoUseCaseImpl
             Integer mes) {
         return legajoCategoriaImputacionRepository.findByLegajo(legajoId, anho, mes);
     }
+
+    @Override
+    public List<LegajoCategoriaImputacion> findLegajoCategoriaImputacionesByLegajos(List<Long> legajoIds,
+            Integer anho, Integer mes) {
+        return legajoCategoriaImputacionRepository.findByLegajos(legajoIds, anho, mes);
+    }
 }

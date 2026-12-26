@@ -7,15 +7,15 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import um.haberes.core.hexagonal.etec.control_etec.domain.model.ControlEtec;
 import um.haberes.core.hexagonal.etec.liquidacion.domain.model.AcumuladorEtec;
+import um.haberes.core.hexagonal.etec.liquidacion.domain.model.ControlEtecCalculo;
 
 class EtecLiquidacionCalculatorTest {
 
     private final EtecLiquidacionCalculator calculator = new EtecLiquidacionCalculator();
 
-    private ControlEtec control(String garantia, String horas, String valorHora) {
-        return ControlEtec.builder()
+    private ControlEtecCalculo control(String garantia, String horas, String valorHora) {
+        return ControlEtecCalculo.builder()
                 .garantia(new BigDecimal(garantia))
                 .horasAdicionalCargaHoraria(new BigDecimal(horas))
                 .valorHoraAdicionalCargaHoraria(new BigDecimal(valorHora))
@@ -149,7 +149,7 @@ class EtecLiquidacionCalculatorTest {
                 new BigDecimal("20.00"), new BigDecimal("10.00"), BigDecimal.ZERO,
                 new BigDecimal("8.00"));
 
-        ControlEtec control = ControlEtec.builder()
+        ControlEtecCalculo control = ControlEtecCalculo.builder()
                 .garantia(new BigDecimal("1000000.00"))
                 .horasReferenciaCargo(new BigDecimal("5.00"))
                 .horasAdicionalCargaHoraria(BigDecimal.ZERO)
@@ -170,13 +170,8 @@ class EtecLiquidacionCalculatorTest {
                 new BigDecimal("8.00"));
         acumulador.acumularAdicionalDirectivo(new BigDecimal("712710.00"));
 
-        ControlEtec control = ControlEtec.builder()
-                .valorPuntoEtec(new BigDecimal("356.3552"))
-                .montoFijoCargo(new BigDecimal("283313.35"))
+        ControlEtecCalculo control = ControlEtecCalculo.builder()
                 .horasReferenciaCargo(new BigDecimal("5.00"))
-                .basicoMaestroGrado(new BigDecimal("356355.00"))
-                .porcentajePresentismo(new BigDecimal("20.00"))
-                .porcentajeAdicionalCarrera(new BigDecimal("10.00"))
                 .garantia(new BigDecimal("887116.98"))
                 .horasAdicionalCargaHoraria(new BigDecimal("15.00"))
                 .valorHoraAdicionalCargaHoraria(new BigDecimal("8412.81"))

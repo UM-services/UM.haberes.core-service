@@ -7,18 +7,18 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.application.service.CargoLiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.CargoDetalleBasicoView;
 import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.ItemDetalle;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.ItemDetalleItemView;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.in.ItemDetalleUseCase;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.CargoDetalleGateway;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.ControlItemDetalleGateway;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.ItemDetalleItemGateway;
 import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.ItemDetalleRepository;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.service.ControlService;
 
 @Service
 @RequiredArgsConstructor
-public class ItemDetalleService {
+public class ItemDetalleService implements ItemDetalleUseCase {
 
     private static final int CODIGO_BASICO = 1;
     private static final int CODIGO_ANTIGUEDAD = 2;
@@ -31,28 +31,30 @@ public class ItemDetalleService {
     private static final int CODIGO_NETO = 99;
 
     private final ItemDetalleRepository repository;
-    private final ItemService itemService;
-    private final CargoLiquidacionService cargoLiquidacionService;
-    private final ControlService controlService;
+    private final ItemDetalleItemGateway itemGateway;
+    private final CargoDetalleGateway cargoGateway;
+    private final ControlItemDetalleGateway controlGateway;
 
+    @Override
     public List<ItemDetalle> findAll(Long legajoId, Integer anho, Integer mes) {
         return repository.findAllByLegajo(legajoId, anho, mes);
     }
 
+    @Override
     @Transactional
     public List<ItemDetalle> generar(Long legajoId, Integer anho, Integer mes) {
-        List<Item> items = itemService.getItemsByLegajo(legajoId, anho, mes);
-        List<CargoLiquidacion> cargos = cargoLiquidacionService.findAllByLegajo(legajoId, anho, mes);
-        ControlEntity control = controlService.findByPeriodoOpcional(anho, mes).orElse(null);
+        List<ItemDetalleItemView> items = itemGateway.porLegajo(legajoId, anho, mes);
+        List<CargoDetalleBasicoView> cargos = cargoGateway.porLegajo(legajoId, anho, mes);
+        ControlItemDetalleGateway.ControlPorcentajes control = controlGateway.porcentajesPorPeriodo(anho, mes).orElse(null);
         BigDecimal totalRemunerativo = importe(items, CODIGO_TOTAL_REMUNERATIVO);
         BigDecimal baseBasico = cargos.stream()
-                .map(CargoLiquidacion::getCategoriaBasico)
+                .map(CargoDetalleBasicoView::categoriaBasico)
                 .filter(valor -> valor != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<ItemDetalle> filas = new ArrayList<>();
-        for (Item item : items) {
-            filas.add(construir(item, cargos.size(), baseBasico, totalRemunerativo, control));
+        for (ItemDetalleItemView item : items) {
+            filas.add(construir(item, legajoId, anho, mes, cargos.size(), baseBasico, totalRemunerativo, control));
         }
         return repository.replace(legajoId, anho, mes, filas);
     }
@@ -66,20 +68,21 @@ public class ItemDetalleService {
         return resultado;
     }
 
-    private ItemDetalle construir(Item item, int cantidadCargos, BigDecimal baseBasico,
-            BigDecimal totalRemunerativo, ControlEntity control) {
-        Integer codigo = item.getCodigoId();
+    private ItemDetalle construir(ItemDetalleItemView item, Long legajoId, Integer anho, Integer mes,
+            int cantidadCargos, BigDecimal baseBasico, BigDecimal totalRemunerativo,
+            ControlItemDetalleGateway.ControlPorcentajes control) {
+        Integer codigo = item.codigoId();
         ItemDetalle.ItemDetalleBuilder builder = ItemDetalle.builder()
-                .legajoId(item.getLegajoId())
-                .anho(item.getAnho())
-                .mes(item.getMes())
+                .legajoId(legajoId)
+                .anho(anho)
+                .mes(mes)
                 .codigoId(codigo)
                 .cantidad(BigDecimal.ONE)
                 .unidad("U")
                 .baseCalculo(importe(item))
                 .origen("ITEM")
                 .orden(codigo == null ? 0 : codigo)
-                .observacion(item.getCodigoNombre() == null ? "" : item.getCodigoNombre());
+                .observacion(item.codigoNombre() == null ? "" : item.codigoNombre());
 
         if (codigo == null) {
             return builder.build();
@@ -97,17 +100,17 @@ public class ItemDetalleService {
         }
         if (codigo == CODIGO_JUBILACION) {
             return builder.unidad("%").baseCalculo(totalRemunerativo)
-                    .porcentaje(control == null ? null : control.getJubilaem())
+                    .porcentaje(control == null ? null : control.jubilaem())
                     .origen("APORTE").build();
         }
         if (codigo == CODIGO_INSSJP) {
             return builder.unidad("%").baseCalculo(totalRemunerativo)
-                    .porcentaje(control == null ? null : control.getInssjpem())
+                    .porcentaje(control == null ? null : control.inssjpem())
                     .origen("APORTE").build();
         }
         if (codigo == CODIGO_OBRA_SOCIAL) {
             return builder.unidad("%").baseCalculo(totalRemunerativo)
-                    .porcentaje(control == null ? null : control.getOsociaem())
+                    .porcentaje(control == null ? null : control.osociaem())
                     .origen("APORTE").build();
         }
         if (codigo == CODIGO_TOTAL_REMUNERATIVO || codigo == CODIGO_TOTAL_NO_REMUNERATIVO
@@ -117,15 +120,15 @@ public class ItemDetalleService {
         return builder.build();
     }
 
-    private BigDecimal importe(List<Item> items, int codigoId) {
+    private BigDecimal importe(List<ItemDetalleItemView> items, int codigoId) {
         return items.stream()
-                .filter(item -> item.getCodigoId() != null && item.getCodigoId() == codigoId)
+                .filter(item -> item.codigoId() != null && item.codigoId() == codigoId)
                 .map(this::importe)
                 .findFirst()
                 .orElse(BigDecimal.ZERO);
     }
 
-    private BigDecimal importe(Item item) {
-        return item.getImporte() == null ? BigDecimal.ZERO : item.getImporte();
+    private BigDecimal importe(ItemDetalleItemView item) {
+        return item.importe() == null ? BigDecimal.ZERO : item.importe();
     }
 }

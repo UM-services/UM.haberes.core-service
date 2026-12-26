@@ -25,8 +25,8 @@ import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.
 import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.web.mapper.CategoriaDtoMapper;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
-import um.haberes.core.model.view.CargoLiquidacionPeriodo;
-import um.haberes.core.service.view.CargoLiquidacionPeriodoService;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionPeriodoGateway;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacionPeriodoView;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -51,7 +51,7 @@ class CargoLiquidacionControllerTest {
     private CargoLiquidacionService service;
 
     @Mock
-    private CargoLiquidacionPeriodoService cargoLiquidacionPeriodoService;
+    private CargoLiquidacionPeriodoGateway cargoLiquidacionPeriodoCrossSlice;
 
     @InjectMocks
     private CargoLiquidacionController controller;
@@ -62,10 +62,8 @@ class CargoLiquidacionControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new CargoLiquidacionController(service, new CargoLiquidacionDtoMapper(
-                new PersonaDtoMapper(new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper())),
-                new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper()), new CategoriaDtoMapper()),
-                cargoLiquidacionPeriodoService);
+        controller = new CargoLiquidacionController(service, new CargoLiquidacionDtoMapper(),
+                cargoLiquidacionPeriodoCrossSlice);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -112,8 +110,8 @@ class CargoLiquidacionControllerTest {
                 """;
     }
 
-    private CargoLiquidacionPeriodo sampleCargoLiquidacionPeriodo() {
-        CargoLiquidacionPeriodo periodo = new CargoLiquidacionPeriodo();
+    private CargoLiquidacionPeriodoView sampleCargoLiquidacionPeriodo() {
+        CargoLiquidacionPeriodoView periodo = new CargoLiquidacionPeriodoView();
         periodo.setCargoLiquidacionId(1L);
         periodo.setLegajoId(100L);
         periodo.setAnho(2024);
@@ -382,7 +380,7 @@ class CargoLiquidacionControllerTest {
 
     @Test
     void findAllRestoByLegajo_returnsOkWithListOfCargoLiquidacionPeriodo() throws Exception {
-        when(cargoLiquidacionPeriodoService.findAllRestoByLegajo(100L, 2024, 6, 801))
+        when(cargoLiquidacionPeriodoCrossSlice.restoPorLegajo(100L, 2024, 6, 801))
                 .thenReturn(List.of(sampleCargoLiquidacionPeriodo()));
 
         mockMvc.perform(get("/api/haberes/core/cargoliquidacion/legajoresto/{legajoId}/{anho}/{mes}/{categoriaId}",

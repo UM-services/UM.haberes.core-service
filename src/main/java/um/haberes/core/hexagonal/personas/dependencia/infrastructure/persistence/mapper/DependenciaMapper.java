@@ -3,25 +3,24 @@ package um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistenc
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.facultad.infrastructure.persistence.mapper.FacultadMapper;
-import um.haberes.core.hexagonal.geografica.infrastructure.persistence.mapper.GeograficaMapper;
 import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
+import um.haberes.core.hexagonal.personas.dependencia.domain.ports.out.FacultadDependenciaGateway;
+import um.haberes.core.hexagonal.personas.dependencia.domain.ports.out.GeograficaDependenciaGateway;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistence.entity.DependenciaEntity;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistence.entity.DependenciaEntity.DependenciaEntityBuilder;
 
 @Component
 @RequiredArgsConstructor
 public class DependenciaMapper {
 
-    private final FacultadMapper facultadMapper;
+    private final FacultadDependenciaGateway facultadGateway;
 
-    private final GeograficaMapper geograficaMapper;
+    private final GeograficaDependenciaGateway geograficaGateway;
 
     public DependenciaEntity toEntity(Dependencia domain) {
         if (domain == null) {
             return null;
         }
-        DependenciaEntityBuilder builder = DependenciaEntity.builder()
+        DependenciaEntity.DependenciaEntityBuilder builder = DependenciaEntity.builder()
                 .dependenciaId(domain.getDependenciaId())
                 .facultadId(domain.getFacultadId())
                 .geograficaId(domain.getGeograficaId());
@@ -42,8 +41,10 @@ public class DependenciaMapper {
                 .dependenciaId(entity.getDependenciaId())
                 .facultadId(entity.getFacultadId())
                 .geograficaId(entity.getGeograficaId())
-                .facultad(facultadMapper.toDomainModel(entity.getFacultad()))
-                .geografica(geograficaMapper.toDomainModel(entity.getGeografica()));
+                .facultad(facultadGateway.porId(entity.getFacultadId()).orElse(null))
+                .geografica(geograficaGateway.porId(entity.getGeograficaId()).orElse(null))
+                .created(entity.getCreated())
+                .updated(entity.getUpdated());
         if (entity.getNombre() != null) {
             builder.nombre(entity.getNombre());
         }

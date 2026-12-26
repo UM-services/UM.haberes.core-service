@@ -8,7 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -20,9 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import um.haberes.core.hexagonal.etec.control_etec.application.exception.ControlEtecOrigenException;
 import um.haberes.core.hexagonal.etec.control_etec.application.exception.ControlEtecYaExisteException;
 import um.haberes.core.hexagonal.etec.control_etec.domain.model.ControlEtec;
+import um.haberes.core.hexagonal.etec.control_etec.domain.ports.out.ControlEtecEscalaHoraGateway;
 import um.haberes.core.hexagonal.etec.control_etec.domain.ports.out.ControlEtecRepository;
-import um.haberes.core.hexagonal.etec.hora_escala.domain.model.EscalaHoraEtec;
-import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.out.EscalaHoraEtecRepository;
 
 @ExtendWith(MockitoExtension.class)
 class CopiarControlEtecUseCaseImplTest {
@@ -31,7 +29,7 @@ class CopiarControlEtecUseCaseImplTest {
     private ControlEtecRepository repository;
 
     @Mock
-    private EscalaHoraEtecRepository escalaHoraEtecRepository;
+    private ControlEtecEscalaHoraGateway escalaHoraGateway;
 
     @InjectMocks
     private CopiarControlEtecUseCaseImpl useCase;
@@ -92,45 +90,10 @@ class CopiarControlEtecUseCaseImplTest {
             control.setControlEtecId(51L);
             return control;
         });
-        when(escalaHoraEtecRepository.findAllByControlEtecId(5L)).thenReturn(List.of(
-                EscalaHoraEtec.builder()
-                        .escalaHoraEtecId(9L)
-                        .controlEtecId(5L)
-                        .categoriaId(2002)
-                        .horasDesde(new BigDecimal("0.00"))
-                        .horasHasta(new BigDecimal("12.00"))
-                        .montoFijo(new BigDecimal("50000.00"))
-                        .valorHora(new BigDecimal("5000.00"))
-                        .build()));
 
         useCase.copiar(2026, 11);
 
-        @SuppressWarnings("unchecked")
-        org.mockito.ArgumentCaptor<List<EscalaHoraEtec>> captor =
-                org.mockito.ArgumentCaptor.forClass(List.class);
-        verify(escalaHoraEtecRepository).saveAll(captor.capture());
-        assertThat(captor.getValue()).singleElement().satisfies(tramo -> {
-            assertThat(tramo.getEscalaHoraEtecId()).isNull();
-            assertThat(tramo.getControlEtecId()).isEqualTo(51L);
-            assertThat(tramo.getCategoriaId()).isEqualTo(2002);
-            assertThat(tramo.getHorasDesde()).isEqualByComparingTo("0.00");
-            assertThat(tramo.getValorHora()).isEqualByComparingTo("5000.00");
-        });
-    }
-
-    @Test
-    void sinTramosNoLlamaAlGuardadoDeLaEscala() {
-        when(repository.findByPeriodo(2026, 10)).thenReturn(Optional.of(origen(2026, 10)));
-        when(repository.save(any(ControlEtec.class))).thenAnswer(invocation -> {
-            ControlEtec control = invocation.getArgument(0);
-            control.setControlEtecId(51L);
-            return control;
-        });
-        when(escalaHoraEtecRepository.findAllByControlEtecId(5L)).thenReturn(List.of());
-
-        useCase.copiar(2026, 11);
-
-        verify(escalaHoraEtecRepository, never()).saveAll(any());
+        verify(escalaHoraGateway).copiarEscalaHora(5L, 51L);
     }
 
     @Test

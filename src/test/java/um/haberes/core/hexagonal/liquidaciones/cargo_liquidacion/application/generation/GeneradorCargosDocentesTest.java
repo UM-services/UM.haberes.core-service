@@ -13,10 +13,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.liquidaciones.cargo.domain.model.Cargo;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoGeneracion;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.ContextoGeneracionCargos;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.GeneracionCargosDatosPort;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
 
 @ExtendWith(MockitoExtension.class)
 class GeneradorCargosDocentesTest {
@@ -33,16 +33,15 @@ class GeneradorCargosDocentesTest {
         return new ContextoGeneracionCargos(legajoId, 2026, 11, 2, new BigDecimal("1000.00"), BigDecimal.ZERO, BigDecimal.ZERO, Map.of());
     }
 
-    private Cargo cargo(Integer categoriaId, String puntos) {
-        Categoria categoria = Categoria.builder()
+    private CargoGeneracion cargo(Integer categoriaId, String puntos) {
+        CategoriaLiquidacion categoria = CategoriaLiquidacion.builder()
                 .categoriaId(categoriaId)
                 .nombre("CAT " + categoriaId)
                 .basico(new BigDecimal("100000.00"))
                 .docente((byte) 1)
                 .puntos(new BigDecimal(puntos))
                 .build();
-        return Cargo.builder()
-                .cargoId(1L)
+        return CargoGeneracion.builder()
                 .legajoId(LEGAJO)
                 .dependenciaId(3)
                 .categoriaId(categoriaId)

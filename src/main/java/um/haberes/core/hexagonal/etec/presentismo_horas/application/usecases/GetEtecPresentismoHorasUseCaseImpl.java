@@ -39,4 +39,9 @@ public class GetEtecPresentismoHorasUseCaseImpl implements GetEtecPresentismoHor
     public boolean tieneCargosHoras(Long legajoId, Integer anho, Integer mes) {
         return validator.tieneCargosHoras(legajoId, anho, mes);
     }
+
+    @Override
+    public boolean existe(Long legajoId, Integer anho, Integer mes) {
+        return repository.existsByLegajoIdAndPeriodo(legajoId, anho, mes);
+    }
 }

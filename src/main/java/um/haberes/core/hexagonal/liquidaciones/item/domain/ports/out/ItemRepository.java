@@ -20,6 +20,8 @@ public interface ItemRepository {
 
     List<Item> findAllByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes);
 
+    List<Item> findAllByLegajoIdInAndAnhoAndMes(List<Long> legajoIds, Integer anho, Integer mes);
+
     List<Item> findAllByAnhoAndMes(Integer anho, Integer mes);
 
     List<Item> findAllByAnhoAndMes(Integer anho, Integer mes, Integer limit);

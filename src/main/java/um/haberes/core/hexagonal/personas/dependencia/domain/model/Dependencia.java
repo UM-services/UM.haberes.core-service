@@ -1,12 +1,12 @@
 package um.haberes.core.hexagonal.personas.dependencia.domain.model;
 
+import java.time.LocalDateTime;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
-import um.haberes.core.hexagonal.geografica.domain.model.Geografica;
 
 @Getter
 @Setter
@@ -27,9 +27,11 @@ public class Dependencia {
 
     private Integer geograficaId;
 
-    private Facultad facultad;
+    private FacultadResumen facultad;
 
-    private Geografica geografica;
+    private GeograficaResumen geografica;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 
     public String getSedeKey() {
         return String.valueOf(facultadId) + "." + geograficaId;

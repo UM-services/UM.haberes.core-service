@@ -16,18 +16,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
 import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
-import um.haberes.core.hexagonal.liquidaciones.afip_concepto_sueldo.infrastructure.web.mapper.AfipConceptoSueldoDtoMapper;
-import um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.web.mapper.CodigoDtoMapper;
 import um.haberes.core.hexagonal.liquidaciones.novedad.application.exception.NovedadException;
 import um.haberes.core.hexagonal.liquidaciones.novedad.application.service.NovedadService;
 import um.haberes.core.hexagonal.liquidaciones.novedad.domain.model.Novedad;
 import um.haberes.core.hexagonal.liquidaciones.novedad.infrastructure.web.mapper.NovedadDtoMapper;
 import um.haberes.core.hexagonal.liquidaciones.novedad.infrastructure.web.controller.NovedadController;
-import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
+import um.haberes.core.hexagonal.liquidaciones.novedad.domain.model.CodigoNovedad;
+import um.haberes.core.hexagonal.liquidaciones.novedad.domain.model.DependenciaNovedad;
+import um.haberes.core.hexagonal.liquidaciones.novedad.domain.model.PersonaNovedad;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -54,12 +50,7 @@ class NovedadControllerTest {
 
     @BeforeEach
     void setUp() {
-        DependenciaDtoMapper dependenciaDtoMapper = new DependenciaDtoMapper(new FacultadDtoMapper(),
-                new GeograficaDtoMapper());
-        PersonaDtoMapper personaDtoMapper = new PersonaDtoMapper(dependenciaDtoMapper);
-        CodigoDtoMapper codigoDtoMapper = new CodigoDtoMapper(new AfipConceptoSueldoDtoMapper());
-        controller = new NovedadController(service,
-                new NovedadDtoMapper(personaDtoMapper, codigoDtoMapper, dependenciaDtoMapper));
+        controller = new NovedadController(service, new NovedadDtoMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -85,20 +76,20 @@ class NovedadControllerTest {
 
     private Novedad sampleNovedadWithRelations() {
         Novedad novedad = sampleNovedad();
-        Dependencia dependencia = Dependencia.builder()
+        DependenciaNovedad dependencia = DependenciaNovedad.builder()
                 .dependenciaId(20)
                 .nombre("Facultad de Arquitectura, Urbanismo y Diseno - Sede Rio Cuarto")
                 .acronimo("FAUD-RC")
                 .facultadId(2)
                 .geograficaId(5)
                 .build();
-        Codigo codigo = Codigo.builder()
+        CodigoNovedad codigo = CodigoNovedad.builder()
                 .codigoId(10)
                 .nombre("Sueldo Basico")
                 .docente((byte) 1)
                 .noDocente((byte) 1)
                 .build();
-        Persona persona = Persona.builder()
+        PersonaNovedad persona = PersonaNovedad.builder()
                 .legajoId(100L)
                 .documento(new BigDecimal("28173651"))
                 .apellido("GIGENA CURCHOD")

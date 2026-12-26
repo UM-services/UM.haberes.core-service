@@ -5,8 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 
 @Getter
 @Setter
@@ -21,7 +19,7 @@ public class PersonaFacultad {
 
     private Integer facultadId;
 
-    private Persona persona;
+    private PersonaResumen persona;
 
-    private Facultad facultad;
+    private FacultadResumen facultad;
 }

@@ -8,4 +8,7 @@ public interface FindLegajoCargoClaseImputacionesByLegajoUseCase {
 
     List<LegajoCargoClaseImputacion> findLegajoCargoClaseImputacionesByLegajo(Long legajoId, Integer anho,
             Integer mes);
+
+    List<LegajoCargoClaseImputacion> findLegajoCargoClaseImputacionesByLegajos(List<Long> legajoIds, Integer anho,
+            Integer mes);
 }

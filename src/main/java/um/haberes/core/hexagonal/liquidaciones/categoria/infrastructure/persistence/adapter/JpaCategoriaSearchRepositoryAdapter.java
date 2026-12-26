@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.CategoriaSearchResult;
 import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaSearchRepository;
-import um.haberes.core.model.view.CategoriaSearch;
-import um.haberes.core.repository.view.JpaCategoriaSearchRepository;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.entity.CategoriaSearchEntity;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.repository.JpaCategoriaSearchRepository;
 
 @Component
 @RequiredArgsConstructor
@@ -26,7 +26,7 @@ public class JpaCategoriaSearchRepositoryAdapter implements CategoriaSearchRepos
                 .collect(Collectors.toList());
     }
 
-    private CategoriaSearchResult toDomain(CategoriaSearch view) {
+    private CategoriaSearchResult toDomain(CategoriaSearchEntity view) {
         if (view == null) {
             return null;
         }

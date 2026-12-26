@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,22 +22,19 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.service.AcreditacionService;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.domain.model.Acreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.exception.ArchivoAcreditacionException;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.AcreditacionArchivoView;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacionFiltro;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.LiquidacionAcreditacion;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.PersonaAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.layout.SantanderLayout;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.in.PrepararAcreditacionesUseCase;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.entity.LiquidacionEntity;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.mapper.LiquidacionMapper;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.haberes.core.model.ExcluidoEntity;
-import um.haberes.core.model.LegajoBancoEntity;
-import um.haberes.core.service.ExcluidoService;
-import um.haberes.core.service.LegajoBancoService;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionArchivoGateway;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionBancariaGateway;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.LiquidacionArchivoGateway;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ExcluidoView;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.LegajoBancoView;
 
 @ExtendWith(MockitoExtension.class)
 class GenerarArchivoAcreditacionUseCaseImplTest {
@@ -46,19 +44,13 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
     private static final OffsetDateTime FECHA_UTC = FECHA_PAGO.atStartOfDay().atOffset(ZoneOffset.UTC);
 
     @Mock
-    private LegajoBancoService legajoBancoService;
+    private AcreditacionBancariaGateway acreditacionCrossSlice;
 
     @Mock
-    private ExcluidoService excluidoService;
+    private LiquidacionArchivoGateway liquidacionGateway;
 
     @Mock
-    private LiquidacionService liquidacionService;
-
-    @Mock
-    private LiquidacionMapper liquidacionMapper;
-
-    @Mock
-    private AcreditacionService acreditacionService;
+    private AcreditacionArchivoGateway acreditacionGateway;
 
     @Mock
     private PrepararAcreditacionesUseCase prepararAcreditacionesUseCase;
@@ -85,16 +77,14 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
 
     @Test
     void generaElArchivoConLosAceptadosYDevuelveLosRechazos() {
-        LegajoBancoEntity ok = legajoBanco(1L, CBU, new BigDecimal("1000.00"), "20123456789", 11L);
-        LegajoBancoEntity excluido = legajoBanco(2L, CBU, new BigDecimal("500.00"), "27222222222", 22L);
-        LegajoBancoEntity cbuInvalido = legajoBanco(3L, "072123", new BigDecimal("400.00"), "23333333333", 33L);
-        when(legajoBancoService.findAllSantander("T", 2026, 11, 0)).thenReturn(List.of(ok, excluido, cbuInvalido));
-        when(excluidoService.findAllByPeriodo(2026, 11))
-                .thenReturn(List.of(new ExcluidoEntity(1L, 2L, 2026, 11, null, "")));
-        when(liquidacionMapper.toDomain(ok.getLiquidacion()))
-                .thenReturn(Liquidacion.builder().liquidacionId(11L).build());
-        when(acreditacionService.findByPeriodo(2026, 11))
-                .thenReturn(Acreditacion.builder().acreditacionId(5L).anho(2026).mes(11).acreditado((byte) 0).build());
+        LegajoBancoView ok = legajoBanco(1L, CBU, new BigDecimal("1000.00"), "20123456789", 11L);
+        LegajoBancoView excluido = legajoBanco(2L, CBU, new BigDecimal("500.00"), "27222222222", 22L);
+        LegajoBancoView cbuInvalido = legajoBanco(3L, "072123", new BigDecimal("400.00"), "23333333333", 33L);
+        when(acreditacionCrossSlice.legajosSantander("T", 2026, 11, 0)).thenReturn(List.of(ok, excluido, cbuInvalido));
+        when(acreditacionCrossSlice.excluidosPorPeriodo(2026, 11))
+                .thenReturn(List.of(new ExcluidoView(2L)));
+        when(acreditacionGateway.porPeriodo(2026, 11))
+                .thenReturn(Optional.of(AcreditacionArchivoView.builder().acreditacionId(5L).anho(2026).mes(11).acreditado((byte) 0).build()));
 
         ArchivoAcreditacion archivo = useCase.generarSantander(filtro);
 
@@ -117,21 +107,19 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
         assertThat(lineas[2].substring(16, 31)).isEqualTo("000000000100000");
         assertThat(lineas[2].substring(31, 38)).isEqualTo("0000001");
 
-        verify(liquidacionService).acreditado(any(Liquidacion.class), eq(FECHA_UTC));
-        verify(acreditacionService).update(any(Acreditacion.class), eq(5L));
+        verify(liquidacionGateway).acreditar(any(LiquidacionAcreditacion.class), eq(FECHA_UTC));
+        verify(acreditacionGateway).actualizar(any(AcreditacionArchivoView.class));
         assertThat(archivo.getAdvertencias()).isNotEmpty();
     }
 
     @Test
     void usaAcuerdoYFormaDePagoDeCciEnOtrosBancos() {
-        LegajoBancoEntity ok = legajoBanco(1L, "011" + "0".repeat(19), new BigDecimal("250.00"),
+        LegajoBancoView ok = legajoBanco(1L, "011" + "0".repeat(19), new BigDecimal("250.00"),
                 "20123456789", 11L);
-        when(legajoBancoService.findAllOtrosBancos("T", 2026, 11, 0)).thenReturn(List.of(ok));
-        when(excluidoService.findAllByPeriodo(2026, 11)).thenReturn(List.of());
-        when(liquidacionMapper.toDomain(ok.getLiquidacion()))
-                .thenReturn(Liquidacion.builder().liquidacionId(11L).build());
-        when(acreditacionService.findByPeriodo(2026, 11))
-                .thenReturn(Acreditacion.builder().acreditacionId(5L).anho(2026).mes(11).acreditado((byte) 0).build());
+        when(acreditacionCrossSlice.legajosOtrosBancos("T", 2026, 11, 0)).thenReturn(List.of(ok));
+        when(acreditacionCrossSlice.excluidosPorPeriodo(2026, 11)).thenReturn(List.of());
+        when(acreditacionGateway.porPeriodo(2026, 11))
+                .thenReturn(Optional.of(AcreditacionArchivoView.builder().acreditacionId(5L).anho(2026).mes(11).acreditado((byte) 0).build()));
         filtro.setCci(true);
 
         ArchivoAcreditacion archivo = useCase.generarOtrosBancos(filtro);
@@ -143,27 +131,26 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
 
     @Test
     void fallaSiNoHayNingunLegajoParaAcreditar() {
-        LegajoBancoEntity cbuInvalido = legajoBanco(3L, "072123", new BigDecimal("400.00"), "23333333333", 33L);
-        when(legajoBancoService.findAllSantander("T", 2026, 11, 0)).thenReturn(List.of(cbuInvalido));
-        when(excluidoService.findAllByPeriodo(2026, 11)).thenReturn(List.of());
+        LegajoBancoView cbuInvalido = legajoBanco(3L, "072123", new BigDecimal("400.00"), "23333333333", 33L);
+        when(acreditacionCrossSlice.legajosSantander("T", 2026, 11, 0)).thenReturn(List.of(cbuInvalido));
+        when(acreditacionCrossSlice.excluidosPorPeriodo(2026, 11)).thenReturn(List.of());
 
         assertThatThrownBy(() -> useCase.generarSantander(filtro))
                 .isInstanceOf(ArchivoAcreditacionException.class)
                 .hasMessageContaining("Ningún legajo");
 
-        verify(acreditacionService, never()).update(any(Acreditacion.class), any(Long.class));
+        verify(acreditacionGateway, never()).actualizar(any(AcreditacionArchivoView.class));
+        verify(acreditacionGateway, never()).crear(any(AcreditacionArchivoView.class));
     }
 
     @Test
     void rechazaCuilInvalidoSinPerderElArchivo() {
-        LegajoBancoEntity sinCuil = legajoBanco(4L, CBU, new BigDecimal("100.00"), "123", 44L);
-        LegajoBancoEntity ok = legajoBanco(1L, CBU, new BigDecimal("100.00"), "20123456789", 11L);
-        when(legajoBancoService.findAllSantander("T", 2026, 11, 0)).thenReturn(List.of(sinCuil, ok));
-        when(excluidoService.findAllByPeriodo(2026, 11)).thenReturn(List.of());
-        when(liquidacionMapper.toDomain(ok.getLiquidacion()))
-                .thenReturn(Liquidacion.builder().liquidacionId(11L).build());
-        when(acreditacionService.findByPeriodo(2026, 11))
-                .thenReturn(Acreditacion.builder().acreditacionId(5L).anho(2026).mes(11).acreditado((byte) 0).build());
+        LegajoBancoView sinCuil = legajoBanco(4L, CBU, new BigDecimal("100.00"), "123", 44L);
+        LegajoBancoView ok = legajoBanco(1L, CBU, new BigDecimal("100.00"), "20123456789", 11L);
+        when(acreditacionCrossSlice.legajosSantander("T", 2026, 11, 0)).thenReturn(List.of(sinCuil, ok));
+        when(acreditacionCrossSlice.excluidosPorPeriodo(2026, 11)).thenReturn(List.of());
+        when(acreditacionGateway.porPeriodo(2026, 11))
+                .thenReturn(Optional.of(AcreditacionArchivoView.builder().acreditacionId(5L).anho(2026).mes(11).acreditado((byte) 0).build()));
 
         ArchivoAcreditacion archivo = useCase.generarSantander(filtro);
 
@@ -171,20 +158,17 @@ class GenerarArchivoAcreditacionUseCaseImplTest {
         assertThat(archivo.getRechazos()).extracting("motivo").containsExactly("Error de CUIL");
     }
 
-    private static LegajoBancoEntity legajoBanco(Long legajoId, String cbu, BigDecimal acreditado, String cuil,
+    private static LegajoBancoView legajoBanco(Long legajoId, String cbu, BigDecimal acreditado, String cuil,
             Long liquidacionId) {
-        PersonaEntity persona = PersonaEntity.builder()
+        PersonaAcreditacion persona = new PersonaAcreditacion(legajoId, BigDecimal.ZERO, "PEREZ", "JUAN",
+                cuil, 1, "T");
+        LiquidacionAcreditacion liquidacion = LiquidacionAcreditacion.builder()
+                .liquidacionId(liquidacionId)
                 .legajoId(legajoId)
-                .apellido("PEREZ")
-                .nombre("JUAN")
-                .cuil(cuil)
+                .anho(2026)
+                .mes(11)
                 .build();
-        LiquidacionEntity liquidacion = new LiquidacionEntity();
-        liquidacion.setLiquidacionId(liquidacionId);
-        liquidacion.setLegajoId(legajoId);
-        liquidacion.setAnho(2026);
-        liquidacion.setMes(11);
-        return new LegajoBancoEntity(null, legajoId, 2026, 11, cbu, BigDecimal.ZERO, BigDecimal.ZERO, (byte) 0,
+        return new LegajoBancoView(null, legajoId, 2026, 11, cbu, BigDecimal.ZERO, BigDecimal.ZERO, (byte) 0,
                 acreditado, persona, liquidacion);
     }
 }

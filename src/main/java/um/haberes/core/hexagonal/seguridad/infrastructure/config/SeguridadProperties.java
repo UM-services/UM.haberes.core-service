@@ -3,6 +3,7 @@ package um.haberes.core.hexagonal.seguridad.infrastructure.config;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.SeguridadConfigPort;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -10,7 +11,7 @@ import java.util.Map;
 @Getter
 @Setter
 @ConfigurationProperties(prefix = "app.seguridad")
-public class SeguridadProperties {
+public class SeguridadProperties implements SeguridadConfigPort {
 
     /** Sincroniza permisos.yaml/roles.yaml contra la base al arrancar. */
     private boolean manifestSyncEnabled = true;

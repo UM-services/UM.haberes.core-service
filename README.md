@@ -19,7 +19,7 @@ Servicio central de liquidaciones de haberes de la Universidad de Mendoza. Permi
 
 ## Versión
 
-**4.1.2** (2026-12-18)
+**4.1.3** (2026-12-26)
 _La versión se corresponde con la declarada en `pom.xml`._
 
 ## Tecnologías y dependencias principales
@@ -682,6 +682,24 @@ El servicio sigue una arquitectura hexagonal (puertos y adaptadores):
 - **Domain Layer**: Modelos de dominio, puertos de entrada (Use Cases) y puertos de salida (Repositories)
 - **Application Layer**: Servicios de aplicación e implementaciones de casos de uso
 - **Infrastructure Layer**: Adaptadores JPA, controladores REST, DTOs, mappers y configuración
+- **Estrategia objetivo (misma que `tesoreria-core`)**: cada slice es dueño de su dominio y expone
+  puertos públicos de entrada (`domain/ports/in`). Un consumidor nunca importa modelos, entidades,
+  repositorios ni servicios de otro slice: define un **gateway outbound local** y lo implementa en
+  su `infrastructure` llamando al puerto público del slice dueño, usando read models, requests y
+  excepciones locales.
+- **Estado tras Ola 4**: `hexagonal/shared` y `hexagonal/crossslice` fueron eliminados
+  (0 archivos); el legacy raíz de negocio queda retirado y sólo permanece el mínimo técnico
+  transversal (`audit`, `util`, `AuditableEntity`, `HaberesApplication` y
+  `HaberesConfiguration`). Los consumidores entre slices usan puertos públicos
+  (`domain/ports/in`) y gateways/adapters locales.
+- **Guardia de arquitectura**: `CrossSliceArchitectureGuardTest` aplica el guard objetivo con
+  baselines shrink-only, todos en 0 (`shared-files`, `crossslice-files`, `domain-imports`,
+  `application-imports`, `infrastructure-imports`, `cross-slice`, `legacy-root`,
+  `controller-entity`, `structure`, `@Query` y `@EntityGraph`). Bloquea archivos/imports nuevos
+  en `shared`/`crossslice`, imports de otro slice en `application`, imports fuera de
+  `domain/ports/in` en `infrastructure` y controllers con entidades/modelos legacy. Ver
+  `docs/estrategia-migracion-tesoreria-core.md`, `docs/plan-refactor-hexagonal-slices.md` y
+  `docs/deuda-rendimiento-legacy.md`.
 
 
 ### Patrones de diseño utilizados

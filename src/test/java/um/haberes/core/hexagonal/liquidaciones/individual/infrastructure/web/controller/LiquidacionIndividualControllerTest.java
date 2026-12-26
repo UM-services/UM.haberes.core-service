@@ -13,10 +13,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import um.haberes.core.hexagonal.crossslice.antiguedad.model.AntiguedadView;
-import um.haberes.core.hexagonal.crossslice.control.model.ControlView;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AntiguedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ControlView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.PersonaView;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualService;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AccionesLiquidacionIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;

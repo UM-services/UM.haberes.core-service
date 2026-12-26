@@ -6,15 +6,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.configuracion.empresa.application.exception.EmpresaException;
+import um.haberes.core.hexagonal.configuracion.empresa.domain.ports.in.GetEmpresaActualUseCase;
 import um.haberes.core.hexagonal.configuracion.empresa.domain.model.Empresa;
 import um.haberes.core.hexagonal.configuracion.empresa.domain.ports.out.EmpresaRepository;
 
 @Service
 @RequiredArgsConstructor
-public class EmpresaService {
+public class EmpresaService implements GetEmpresaActualUseCase {
 
     private final EmpresaRepository repository;
 
+    @Override
     public Optional<Empresa> findActual() {
         return repository.findActual();
     }
