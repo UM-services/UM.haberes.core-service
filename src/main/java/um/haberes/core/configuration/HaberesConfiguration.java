@@ -24,7 +24,10 @@ import java.util.concurrent.TimeUnit;
 @Configuration
 @EnableAsync
 @EnableJpaAuditing
-@EnableFeignClients(basePackages = "um.haberes.core.client")
+@EnableFeignClients(basePackages = {
+        "um.haberes.core.hexagonal.contabilidad.asientoSueldos.infrastructure.client",
+        "um.haberes.core.hexagonal.contabilidad.externos.infrastructure.client",
+        "um.haberes.core.hexagonal.liquidaciones.contratado.infrastructure.client"})
 @PropertySource("classpath:config/haberes.properties")
 public class HaberesConfiguration {
 

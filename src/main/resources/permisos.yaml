@@ -217,6 +217,12 @@ permisos:
     descripcion: "Generar la orden de pago de la acreditación"
     activo: true
 
+  - aplicacion: HABERES
+    clave: movimientos.acreditacion_control.consultar
+    modulo: movimientos
+    descripcion: "Consultar control de cobertura de acreditación"
+    activo: true
+
   # --- Consultas y reportes ---
   - aplicacion: HABERES
     clave: consultas.bonos_dependencia.ver

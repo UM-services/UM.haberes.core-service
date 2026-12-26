@@ -7,4 +7,6 @@ import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.Ca
 public interface GetCargoLiquidacionesByLegajoUseCase {
 
     List<CargoLiquidacion> getCargosByLegajo(Long legajoId, Integer anho, Integer mes);
+
+    List<CargoLiquidacion> getCargosByPeriodo(Integer anho, Integer mes);
 }

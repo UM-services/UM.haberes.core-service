@@ -6,8 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import um.haberes.core.model.UsuarioEntity;
-import um.haberes.core.repository.JpaUsuarioRepository;
+import um.haberes.core.hexagonal.seguridad.infrastructure.persistence.entity.UsuarioEntity;
+import um.haberes.core.hexagonal.seguridad.infrastructure.persistence.repository.JpaUsuarioRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 

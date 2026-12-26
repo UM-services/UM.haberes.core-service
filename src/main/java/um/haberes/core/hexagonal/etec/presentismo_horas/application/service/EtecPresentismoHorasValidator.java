@@ -1,23 +1,17 @@
 package um.haberes.core.hexagonal.etec.presentismo_horas.application.service;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.cursos.curso_cargo.application.service.CursoCargoService;
-import um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo;
-import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecException;
-import um.haberes.core.hexagonal.etec.hora_escala.domain.model.AgrupadorHorasEtec;
 import um.haberes.core.hexagonal.etec.presentismo_horas.application.exception.EtecPresentismoHorasConflictoException;
 import um.haberes.core.hexagonal.etec.presentismo_horas.application.exception.EtecPresentismoHorasException;
 import um.haberes.core.hexagonal.etec.presentismo_horas.domain.model.EtecPresentismoHoras;
+import um.haberes.core.hexagonal.etec.presentismo_horas.domain.ports.out.EtecHorasPresentismoGateway;
+import um.haberes.core.hexagonal.etec.presentismo_horas.domain.ports.out.EtecPeriodoAcreditacionGateway;
 import um.haberes.core.hexagonal.etec.presentismo_horas.domain.ports.out.EtecPresentismoHorasRepository;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.exception.AcreditacionException;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.service.AcreditacionService;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.domain.model.Acreditacion;
 
 /**
  * Reglas de la pérdida de presentismo ETEC por horas: período abierto, motivo obligatorio,
@@ -29,9 +23,9 @@ public class EtecPresentismoHorasValidator {
 
     private final EtecPresentismoHorasRepository repository;
 
-    private final CursoCargoService cursoCargoService;
+    private final EtecHorasPresentismoGateway horasGateway;
 
-    private final AcreditacionService acreditacionService;
+    private final EtecPeriodoAcreditacionGateway acreditacionGateway;
 
     public void validarAlta(EtecPresentismoHoras presentismo) {
         if (presentismo.getLegajoId() == null) {
@@ -69,34 +63,26 @@ public class EtecPresentismoHorasValidator {
     }
 
     public void validarPeriodoAbierto(Integer anho, Integer mes) {
-        try {
-            Acreditacion acreditacion = acreditacionService.findByPeriodo(anho, mes);
-            if (acreditacion.getAcreditado() != null && acreditacion.getAcreditado() == 1) {
-                throw new EtecPresentismoHorasConflictoException(
-                        "El período " + mes + "/" + anho
-                                + " está acreditado: no se puede modificar el presentismo");
-            }
-        } catch (AcreditacionException e) {
-            // Sin registro de acreditación el período está abierto.
+        if (acreditacionGateway.estaAcreditado(anho, mes)) {
+            throw new EtecPresentismoHorasConflictoException(
+                    "El período " + mes + "/" + anho
+                            + " está acreditado: no se puede modificar el presentismo");
         }
     }
 
     /**
-     * Reutiliza la regla de {@link AgrupadorHorasEtec}: el legajo tiene cargos por horas si
-     * sus cursos de la facultad 15 suman horas semanales mayores a cero en alguna sede.
+     * Reutiliza la regla de horas ETEC: el legajo tiene cargos por horas si sus cursos de la
+     * facultad 15 suman horas semanales mayores a cero en alguna sede.
      */
     public boolean tieneCargosHoras(Long legajoId, Integer anho, Integer mes) {
         if (legajoId == null) {
             return false;
         }
         try {
-            List<CursoCargo> cursos = cursoCargoService.findAllByLegajo(legajoId, anho, mes);
-            Map<Integer, BigDecimal> sedes = AgrupadorHorasEtec
-                    .porLegajoYSede(cursos, legajoId)
-                    .getOrDefault(legajoId, Map.of());
+            Map<Integer, BigDecimal> sedes = horasGateway.horasPorSede(legajoId, anho, mes);
             return sedes.values().stream()
                     .anyMatch(horas -> horas != null && horas.compareTo(BigDecimal.ZERO) > 0);
-        } catch (EscalaHoraEtecException e) {
+        } catch (RuntimeException e) {
             throw new EtecPresentismoHorasException(
                     "No se pudieron leer las horas ETEC del legajo: " + e.getMessage());
         }

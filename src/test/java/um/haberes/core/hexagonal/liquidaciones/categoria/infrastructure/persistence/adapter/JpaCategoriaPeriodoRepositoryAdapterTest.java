@@ -18,9 +18,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
 import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.repository.JpaCategoriaRepository;
-import um.haberes.core.model.CategoriaPeriodoEntity;
-import um.haberes.core.repository.JpaCategoriaPeriodoRepository;
-import um.haberes.core.repository.view.JpaCategoriaByPeriodoRepository;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.entity.CategoriaPeriodoEntity;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.repository.JpaCategoriaByPeriodoRepository;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.repository.JpaCategoriaPeriodoRepository;
 
 @ExtendWith(MockitoExtension.class)
 class JpaCategoriaPeriodoRepositoryAdapterTest {

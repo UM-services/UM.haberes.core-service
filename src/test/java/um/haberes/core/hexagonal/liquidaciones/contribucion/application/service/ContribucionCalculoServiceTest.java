@@ -1,11 +1,12 @@
 package um.haberes.core.hexagonal.liquidaciones.contribucion.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,63 +15,47 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.configuracion.recibo.application.config.ReciboProperties;
+import um.haberes.core.hexagonal.liquidaciones.contribucion.application.config.ContribucionProperties;
 import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.ConciliacionContribuciones;
 import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.ControlContribucion;
+import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.LiquidacionContribucionDatos;
 import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.RubroContribucion;
 import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.TipoContribucion;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.model.SeguridadSocialEntity;
-import um.haberes.core.model.internal.AfipContext;
-import um.haberes.core.service.ControlService;
-import um.haberes.core.service.SeguridadSocialService;
-import um.haberes.core.service.internal.AfipContextService;
+import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.ports.out.ContribucionCalculoGateway;
+import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.ports.out.LiquidacionContribucionGateway;
 
 @ExtendWith(MockitoExtension.class)
 class ContribucionCalculoServiceTest {
 
     @Mock
-    private LiquidacionService liquidacionService;
+    private LiquidacionContribucionGateway liquidacionGateway;
     @Mock
-    private ControlService controlService;
-    @Mock
-    private AfipContextService afipContextService;
+    private ContribucionCalculoGateway calculoGateway;
     @Mock
     private ControlContribucionService controlContribucionService;
     @Mock
-    private SeguridadSocialService seguridadSocialService;
-    @Mock
-    private ReciboProperties properties;
+    private ContribucionProperties properties;
 
     @InjectMocks
     private ContribucionCalculoService service;
 
-    private final ControlEntity control = new ControlEntity();
-    private final Liquidacion liquidacion = Liquidacion.builder()
-            .legajoId(1L)
-            .anho(2026)
-            .mes(11)
-            .persona(Persona.builder().cuil("20123456789").apellido("Pérez").nombre("Ana").build())
-            .build();
+    private final LiquidacionContribucionDatos liquidacion = new LiquidacionContribucionDatos(
+            1L, 2026, 11, true, 1L, "20123456789", "Pérez", "Ana", "Pérez, Ana",
+            1, 0, 0, null, null, null, null);
 
     @BeforeEach
     void setUp() {
-        when(controlService.findByPeriodoOpcional(2026, 11)).thenReturn(Optional.of(control));
+        when(calculoGateway.existeControl(2026, 11)).thenReturn(true);
         when(controlContribucionService.findAll(2026, 11)).thenReturn(List.of(
                 concepto("JUBPAT", "Jubilación patronal", 1, "10", "0",
                         RubroContribucion.SEGURIDAD_SOCIAL),
                 concepto("ART", "ART", 9, "2", "0", RubroContribucion.ART),
                 concepto("SCVO", "Seguro de vida", null, "0", "100", RubroContribucion.OTRO)));
-        when(liquidacionService.getLiquidacionesByPeriodo(2026, 11, 0))
+        when(liquidacionGateway.porPeriodo(2026, 11))
                 .thenReturn(List.of(liquidacion));
-        AfipContext contexto = new AfipContext();
-        contexto.setCuil("20123456789");
-        contexto.setBaseImponible1(new BigDecimal("1000"));
-        contexto.setBaseImponible9(new BigDecimal("1000"));
-        when(afipContextService.makeByLegajo(liquidacion, control)).thenReturn(contexto);
+        var contexto = new ContribucionCalculoGateway.AfipContexto("20123456789",
+                new BigDecimal("1000"), null, null, null, new BigDecimal("1000"), null);
+        when(calculoGateway.contextos(eq(2026), eq(11), anyList())).thenReturn(List.of(contexto));
     }
 
     private ControlContribucion concepto(String codigo, String nombre, Integer base,
@@ -102,10 +87,7 @@ class ContribucionCalculoServiceTest {
     @Test
     void conciliaContraElTotalDelF931() {
         when(properties.getConciliacionTolerancia()).thenReturn(new BigDecimal("1.00"));
-        SeguridadSocialEntity f931 = new SeguridadSocialEntity();
-        f931.setCc351(new BigDecimal("100"));
-        f931.setCc301(new BigDecimal("120"));
-        when(seguridadSocialService.findByUniqueOpcional(2026, 11)).thenReturn(Optional.of(f931));
+        when(calculoGateway.totalF931(2026, 11)).thenReturn(new BigDecimal("220.00"));
 
         ConciliacionContribuciones resultado = service.conciliar(2026, 11, List.of());
 
@@ -118,9 +100,7 @@ class ContribucionCalculoServiceTest {
     @Test
     void marcaDiferenciaCuandoNoCoincide() {
         when(properties.getConciliacionTolerancia()).thenReturn(new BigDecimal("1.00"));
-        SeguridadSocialEntity f931 = new SeguridadSocialEntity();
-        f931.setCc351(new BigDecimal("100"));
-        when(seguridadSocialService.findByUniqueOpcional(2026, 11)).thenReturn(Optional.of(f931));
+        when(calculoGateway.totalF931(2026, 11)).thenReturn(new BigDecimal("100.00"));
 
         ConciliacionContribuciones resultado = service.conciliar(2026, 11, List.of());
 
@@ -131,7 +111,6 @@ class ContribucionCalculoServiceTest {
     @Test
     void marcaSinF931CuandoNoHayDeclaracion() {
         when(properties.getConciliacionTolerancia()).thenReturn(new BigDecimal("1.00"));
-        when(seguridadSocialService.findByUniqueOpcional(2026, 11)).thenReturn(Optional.empty());
 
         ConciliacionContribuciones resultado = service.conciliar(2026, 11, List.of());
 

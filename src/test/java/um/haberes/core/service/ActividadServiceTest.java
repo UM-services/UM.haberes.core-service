@@ -5,10 +5,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Sort;
-import um.haberes.core.model.ActividadEntity;
-import um.haberes.core.repository.JpaActividadRepository;
-import um.haberes.core.repository.view.JpaActividadPeriodoRepository;
+import um.haberes.core.hexagonal.liquidaciones.actividad.application.service.ActividadService;
+import um.haberes.core.hexagonal.liquidaciones.actividad.domain.model.Actividad;
+import um.haberes.core.hexagonal.liquidaciones.actividad.domain.ports.out.ActividadPeriodoRepository;
+import um.haberes.core.hexagonal.liquidaciones.actividad.domain.ports.out.ActividadRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,79 +22,69 @@ import static org.mockito.Mockito.when;
 class ActividadServiceTest {
 
     @Mock
-    private JpaActividadRepository repository;
+    private ActividadRepository repository;
 
     @Mock
-    private JpaActividadPeriodoRepository actividadPeriodoRepository;
+    private ActividadPeriodoRepository actividadPeriodoRepository;
 
     @InjectMocks
     private ActividadService actividadService;
 
     @Test
     void testFindAllByLegajoId() {
-        // Setup
-        ActividadEntity actividad = new ActividadEntity();
+        Actividad actividad = new Actividad();
         actividad.setLegajoId(123L);
         actividad.setAnho(2025);
         actividad.setMes(7);
 
-        when(repository.findAllByLegajoId(any(Long.class), any(Sort.class)))
-                .thenReturn(List.of(actividad));
+        when(repository.findAllByLegajoId(123L)).thenReturn(List.of(actividad));
 
-        // Execute
-        List<ActividadEntity> result = actividadService.findAllByLegajoId(123L);
+        List<Actividad> result = actividadService.findAllByLegajoId(123L);
 
-        // Verify
         assertThat(result).isNotNull();
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getLegajoId()).isEqualTo(123L);
-        verify(repository).findAllByLegajoId(any(Long.class), any(Sort.class));
+        verify(repository).findAllByLegajoId(123L);
     }
 
     @Test
     void testAdd() {
-        // Setup
-        ActividadEntity actividadToSave = new ActividadEntity();
+        Actividad actividadToSave = new Actividad();
         actividadToSave.setLegajoId(456L);
 
-        ActividadEntity savedActividad = new ActividadEntity();
+        Actividad savedActividad = new Actividad();
         savedActividad.setActividadId(1L);
         savedActividad.setLegajoId(456L);
 
-        when(repository.save(any(ActividadEntity.class))).thenReturn(savedActividad);
+        when(repository.save(any(Actividad.class))).thenReturn(savedActividad);
 
-        // Execute
-        ActividadEntity result = actividadService.add(actividadToSave);
+        Actividad result = actividadService.add(actividadToSave);
 
-        // Verify
         assertThat(result).isNotNull();
         assertThat(result.getActividadId()).isEqualTo(1L);
         assertThat(result.getLegajoId()).isEqualTo(456L);
-        verify(repository).save(any(ActividadEntity.class));
+        verify(repository).save(any(Actividad.class));
     }
-    
+
     @Test
     void testUpdate() {
-        // Setup
         Long actividadId = 1L;
-        ActividadEntity existingActividad = new ActividadEntity();
+        Actividad existingActividad = new Actividad();
         existingActividad.setActividadId(actividadId);
         existingActividad.setDocente((byte) 0);
 
-        ActividadEntity newActividadData = new ActividadEntity();
+        Actividad newActividadData = new Actividad();
         newActividadData.setDocente((byte) 1);
 
         when(repository.findById(actividadId)).thenReturn(Optional.of(existingActividad));
-        when(repository.save(any(ActividadEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(Actividad.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Execute
-        ActividadEntity result = actividadService.update(newActividadData, actividadId);
+        Actividad result = actividadService.update(newActividadData, actividadId);
 
-        // Verify
         assertThat(result).isNotNull();
         assertThat(result.getActividadId()).isEqualTo(actividadId);
         assertThat(result.getDocente()).isEqualTo((byte) 1);
         verify(repository).findById(actividadId);
-        verify(repository).save(any(ActividadEntity.class));
+        verify(repository).save(any(Actividad.class));
     }
 }

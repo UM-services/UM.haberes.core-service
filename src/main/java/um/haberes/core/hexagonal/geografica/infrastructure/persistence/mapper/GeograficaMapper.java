@@ -30,6 +30,8 @@ public class GeograficaMapper {
                 .reducido(entity.getReducido())
                 .desarraigo(entity.getDesarraigo())
                 .geograficaIdReemplazo(entity.getGeograficaIdReemplazo())
+                .created(entity.getCreated())
+                .updated(entity.getUpdated())
                 .build();
     }
 }

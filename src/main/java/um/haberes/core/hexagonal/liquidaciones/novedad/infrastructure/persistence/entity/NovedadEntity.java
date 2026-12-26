@@ -7,9 +7,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.persistence.entity.CodigoEntity;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistence.entity.DependenciaEntity;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.model.AuditableEntity;
 
 import java.math.BigDecimal;
@@ -49,15 +46,4 @@ public class NovedadEntity extends AuditableEntity {
 
     private Long novedadUploadId = null;
 
-    @OneToOne
-    @JoinColumn(name = "legajoId", insertable = false, updatable = false)
-    private PersonaEntity persona = null;
-
-    @OneToOne
-    @JoinColumn(name = "codigoId", insertable = false, updatable = false)
-    private CodigoEntity codigo = null;
-
-    @OneToOne
-    @JoinColumn(name = "dependenciaId", insertable = false, updatable = false)
-    private DependenciaEntity dependencia = null;
 }

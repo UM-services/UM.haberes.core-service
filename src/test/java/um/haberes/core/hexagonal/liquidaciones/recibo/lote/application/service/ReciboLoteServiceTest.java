@@ -16,7 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.LiquidacionLoteGateway;
 import um.haberes.core.hexagonal.liquidaciones.recibo.application.exception.ReciboException;
 import um.haberes.core.hexagonal.liquidaciones.recibo.application.service.ReciboService;
 import um.haberes.core.hexagonal.liquidaciones.recibo.lote.infrastructure.persistence.entity.ReciboLoteItemEntity;
@@ -29,7 +29,7 @@ class ReciboLoteServiceTest {
 
     @Mock private JpaReciboLoteJobRepository jobRepository;
     @Mock private JpaReciboLoteItemRepository itemRepository;
-    @Mock private LiquidacionService liquidacionService;
+    @Mock private LiquidacionLoteGateway liquidacionCrossSlice;
     @Mock private ReciboService reciboService;
     @Mock private ReciboLoteRunner runner;
 
@@ -50,7 +50,7 @@ class ReciboLoteServiceTest {
 
     @Test
     void rechazaUnPeriodoSinLegajos() {
-        when(liquidacionService.getLiquidacionesByPeriodo(2026, 11, 0)).thenReturn(List.of());
+        when(liquidacionCrossSlice.legajosLiquidados(2026, 11)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.iniciar(2026, 11, "MENSUAL", List.of()))
                 .isInstanceOf(ReciboException.class)

@@ -3,6 +3,15 @@
 Reglas para trabajar en `UM.haberes.core-service`. Contexto de diseño de la auditoría en
 `PLANIFICACION_AUDITORIA_HABERES.md` (raíz del workspace).
 
+## Arquitectura objetivo de slices (obligatoria)
+
+La migración de `haberes-core` debe alinearse con la estrategia de `tesoreria-core`:
+`slices` aislados, comunicación entre slices únicamente por puertos públicos
+`domain/ports/in` del slice dueño + gateway outbound (`...Gateway`/`...GatewayAdapter`) en el
+consumidor, con read models, requests y excepciones locales. **No** se debe agregar código en
+`hexagonal/crossslice` ni `hexagonal/shared`: esas carpetas son deuda transitoria a eliminar.
+Ver `docs/plan-refactor-hexagonal-slices.md`.
+
 ## Regla de auditoría (obligatoria)
 
 Toda escritura de negocio debe pasar por el ciclo de vida de una entidad JPA (`save`,

@@ -3,7 +3,6 @@ package um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.web.mapper
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.liquidaciones.afip_concepto_sueldo.infrastructure.web.mapper.AfipConceptoSueldoDtoMapper;
 import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
 import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.CodigoSearchResult;
 import um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.web.dto.CodigoRequest;

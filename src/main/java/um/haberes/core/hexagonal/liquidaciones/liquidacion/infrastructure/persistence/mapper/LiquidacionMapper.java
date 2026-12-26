@@ -2,18 +2,11 @@ package um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persi
 
 import org.springframework.stereotype.Component;
 
-import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.entity.LiquidacionEntity;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistence.mapper.DependenciaMapper;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 
 @Component
-@RequiredArgsConstructor
 public class LiquidacionMapper {
-
-    private final DependenciaMapper dependenciaMapper;
 
     public LiquidacionEntity toEntity(Liquidacion domain) {
         if (domain == null) {
@@ -69,7 +62,9 @@ public class LiquidacionMapper {
                 .fechaAcreditacion(entity.getFechaAcreditacion())
                 .dependenciaId(entity.getDependenciaId())
                 .salida(entity.getSalida())
-                .estado(entity.getEstado());
+                .estado(entity.getEstado())
+                .created(entity.getCreated())
+                .updated(entity.getUpdated());
         if (entity.getTotalRemunerativo() != null) {
             builder.totalRemunerativo(entity.getTotalRemunerativo());
         }
@@ -87,61 +82,6 @@ public class LiquidacionMapper {
         }
         if (entity.getLiquida() != null) {
             builder.liquida(entity.getLiquida());
-        }
-        if (entity.getPersona() != null) {
-            builder.persona(toDomainPersona(entity.getPersona()));
-        }
-        if (entity.getDependencia() != null) {
-            builder.dependencia(dependenciaMapper.toDomain(entity.getDependencia()));
-        }
-        return builder.build();
-    }
-
-    private Persona toDomainPersona(PersonaEntity persona) {
-        if (persona == null) {
-            return null;
-        }
-        Persona.PersonaBuilder builder = Persona.builder()
-                .legajoId(persona.getLegajoId())
-                .nacimiento(persona.getNacimiento())
-                .altaDocente(persona.getAltaDocente())
-                .altaAdministrativa(persona.getAltaAdministrativa())
-                .ajusteDocente(persona.getAjusteDocente())
-                .ajusteAdministrativo(persona.getAjusteAdministrativo())
-                .situacionId(persona.getSituacionId())
-                .posgrado(persona.getPosgrado())
-                .estado(persona.getEstado())
-                .estadoAfip(persona.getEstadoAfip())
-                .dependenciaId(persona.getDependenciaId())
-                .salida(persona.getSalida())
-                .obraSocial(persona.getObraSocial())
-                .actividadAfip(persona.getActividadAfip())
-                .localidadAfip(persona.getLocalidadAfip())
-                .situacionAfip(persona.getSituacionAfip())
-                .modeloContratacionAfip(persona.getModeloContratacionAfip());
-        if (persona.getDocumento() != null) {
-            builder.documento(persona.getDocumento());
-        }
-        if (persona.getApellido() != null) {
-            builder.apellido(persona.getApellido());
-        }
-        if (persona.getNombre() != null) {
-            builder.nombre(persona.getNombre());
-        }
-        if (persona.getEstadoCivil() != null) {
-            builder.estadoCivil(persona.getEstadoCivil());
-        }
-        if (persona.getReemplazoDesarraigo() != null) {
-            builder.reemplazoDesarraigo(persona.getReemplazoDesarraigo());
-        }
-        if (persona.getMitadDesarraigo() != null) {
-            builder.mitadDesarraigo(persona.getMitadDesarraigo());
-        }
-        if (persona.getCuil() != null) {
-            builder.cuil(persona.getCuil());
-        }
-        if (persona.getLiquida() != null) {
-            builder.liquida(persona.getLiquida());
         }
         return builder.build();
     }

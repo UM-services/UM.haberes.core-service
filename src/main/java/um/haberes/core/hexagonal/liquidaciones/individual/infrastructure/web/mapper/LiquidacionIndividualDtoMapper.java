@@ -4,14 +4,14 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.cargos_clase.model.CargoConClaseView;
-import um.haberes.core.hexagonal.crossslice.control.model.ControlView;
-import um.haberes.core.hexagonal.crossslice.item.model.ItemView;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.CargoConClaseView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ControlView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ItemView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.FichaLiquidacionIndividual;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.PersonaView;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadRegistradaIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.RegistroNovedadIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResumenGeneracionCargos;
@@ -110,7 +110,7 @@ public class LiquidacionIndividualDtoMapper {
     }
 
     private FichaLiquidacionIndividualResponse.Antiguedad toResponse(
-            um.haberes.core.hexagonal.crossslice.antiguedad.model.AntiguedadView antiguedad) {
+            um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AntiguedadView antiguedad) {
         if (antiguedad == null) {
             return null;
         }

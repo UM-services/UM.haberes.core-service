@@ -14,8 +14,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.UniversoCargos;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CategoriaGeneracionGateway;
 
 @ExtendWith(MockitoExtension.class)
 class CatalogoUniversosCargosTest {
@@ -25,13 +25,13 @@ class CatalogoUniversosCargosTest {
     private static final Integer MES = 11;
 
     @Mock
-    private CategoriaRepository categoriaRepository;
+    private CategoriaGeneracionGateway categoriaRepository;
 
     @InjectMocks
     private CatalogoUniversosCargos catalogo;
 
-    private Categoria categoria(Integer id, String puntos, byte docente, byte noDocente) {
-        return Categoria.builder()
+    private CategoriaLiquidacion categoria(Integer id, String puntos, byte docente, byte noDocente) {
+        return CategoriaLiquidacion.builder()
                 .categoriaId(id)
                 .docente(docente)
                 .noDocente(noDocente)
@@ -39,8 +39,8 @@ class CatalogoUniversosCargosTest {
                 .build();
     }
 
-    private Categoria categoriaHoras(Integer id) {
-        return Categoria.builder()
+    private CategoriaLiquidacion categoriaHoras(Integer id) {
+        return CategoriaLiquidacion.builder()
                 .categoriaId(id)
                 .docente((byte) 1)
                 .puntos(BigDecimal.ZERO)
@@ -49,8 +49,8 @@ class CatalogoUniversosCargosTest {
     }
 
     @Test
-    void elUniversoDocenteExcluyeLasCategoriasConPuntos() {
-        when(categoriaRepository.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
+    void elUniversoDocenteExcluyeLasCategoriaLiquidacionsConPuntos() {
+        when(categoriaRepository.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 categoria(1, "0.00", (byte) 1, (byte) 0),
                 categoria(980, "0.00", (byte) 1, (byte) 0),
                 categoria(2001, "3000.00", (byte) 1, (byte) 0)));
@@ -59,8 +59,8 @@ class CatalogoUniversosCargosTest {
     }
 
     @Test
-    void elUniversoNoDocenteExcluyeLasCategoriasConPuntos() {
-        when(categoriaRepository.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
+    void elUniversoNoDocenteExcluyeLasCategoriaLiquidacionsConPuntos() {
+        when(categoriaRepository.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 categoria(5, "0.00", (byte) 0, (byte) 1),
                 categoria(2001, "100.00", (byte) 0, (byte) 1)));
 
@@ -68,8 +68,8 @@ class CatalogoUniversosCargosTest {
     }
 
     @Test
-    void elUniversoDocenteExcluyeLaCategoriaDeHorasEtec() {
-        when(categoriaRepository.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
+    void elUniversoDocenteExcluyeLaCategoriaLiquidacionDeHorasEtec() {
+        when(categoriaRepository.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 categoria(1, "0.00", (byte) 1, (byte) 0),
                 categoriaHoras(2002)));
 
@@ -77,8 +77,8 @@ class CatalogoUniversosCargosTest {
     }
 
     @Test
-    void elUniversoEtecSonLasCategoriasConPuntosMasLasDeHoras() {
-        when(categoriaRepository.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
+    void elUniversoEtecSonLasCategoriaLiquidacionsConPuntosMasLasDeHoras() {
+        when(categoriaRepository.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 categoria(2001, "3000.00", (byte) 1, (byte) 0),
                 categoriaHoras(2002)));
 
@@ -86,8 +86,8 @@ class CatalogoUniversosCargosTest {
     }
 
     @Test
-    void uneLosAlcancesSinRepetirCategorias() {
-        when(categoriaRepository.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
+    void uneLosAlcancesSinRepetirCategoriaLiquidacions() {
+        when(categoriaRepository.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 categoria(1, "0.00", (byte) 1, (byte) 0),
                 categoria(2001, "3000.00", (byte) 1, (byte) 0),
                 categoriaHoras(2002)));
@@ -99,7 +99,7 @@ class CatalogoUniversosCargosTest {
 
     @Test
     void clasificaConLosValoresDelPeriodo() {
-        when(categoriaRepository.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
+        when(categoriaRepository.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 categoria(2001, "1738.00", (byte) 1, (byte) 0),
                 categoria(2003, "0.00", (byte) 1, (byte) 0)));
 

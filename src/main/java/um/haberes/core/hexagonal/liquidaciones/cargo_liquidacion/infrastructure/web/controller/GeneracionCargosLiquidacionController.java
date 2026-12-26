@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecException;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.application.exception.CargoLiquidacionException;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.ResultadoGeneracionCargos;
@@ -75,7 +74,7 @@ public class GeneracionCargosLiquidacionController {
         return ResponseEntity.ok(toResponseList(generarCargosEtecUseCase.previsualizarByPeriodo(anho, mes)));
     }
 
-    @ExceptionHandler({CargoLiquidacionException.class, EscalaHoraEtecException.class})
+    @ExceptionHandler(CargoLiquidacionException.class)
     public ProblemDetail errorDeNegocio(RuntimeException excepcion) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 excepcion.getMessage());

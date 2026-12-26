@@ -15,25 +15,25 @@ import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.legajo_control.LegajoControlCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.PersonaCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.CargoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LegajoControlGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ProcesoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.PersonaGateway;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.EstadoLegajoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.EstadoProcesoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.MotivoResultadoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.ProcesoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.ResultadoLegajoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.TipoProcesoGeneral;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.InelegibilidadGeneral;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.LiquidacionSnapshotGeneral;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.MotivoInelegibilidadGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ProcesoGeneralRepository;
-import um.haberes.core.hexagonal.liquidaciones.reglas.Inelegibilidad;
-import um.haberes.core.hexagonal.liquidaciones.reglas.MotivoInelegibilidad;
-import um.haberes.core.hexagonal.liquidaciones.reglas.ReglasElegibilidadLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ReglasLiquidacionGeneralGateway;
 
 /**
  * Ejecutor asíncrono de los procesos masivos de liquidación general.
@@ -51,17 +51,17 @@ public class ProcesoGeneralRunner {
 
     private final ProcesoGeneralRepository procesoGeneralRepository;
 
-    private final PersonaCrossSlice personaCrossSlice;
+    private final PersonaGateway personaGateway;
 
-    private final LiquidacionCrossSlice liquidacionCrossSlice;
+    private final LiquidacionGateway liquidacionGateway;
 
-    private final LegajoControlCrossSlice legajoControlCrossSlice;
+    private final LegajoControlGateway legajoControlCrossSlice;
 
-    private final ReglasElegibilidadLiquidacion reglas;
+    private final ReglasLiquidacionGeneralGateway reglas;
 
-    private final ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private final ProcesoLiquidacionGateway procesoLiquidacionCrossSlice;
 
-    private final CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private final CargoLiquidacionGateway cargoLiquidacionGateway;
 
     private final Object lock = new Object();
 
@@ -82,7 +82,7 @@ public class ProcesoGeneralRunner {
         AtomicInteger fallidos = new AtomicInteger();
 
         try {
-            List<PersonaView> universo = personaCrossSlice.liquidables();
+            List<PersonaView> universo = personaGateway.liquidables();
             proceso = conTotal(proceso, universo.size());
             procesoGeneralRepository.save(proceso);
 
@@ -156,9 +156,9 @@ public class ProcesoGeneralRunner {
         Long legajoId = persona.legajoId();
         Integer anho = proceso.anho();
         Integer mes = proceso.mes();
-        Optional<LiquidacionView> liquidacion = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> liquidacion = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
 
-        Optional<Inelegibilidad> bloqueo = reglas.bloqueo(liquidacion, proceso.forzar());
+        Optional<InelegibilidadGeneral> bloqueo = reglas.bloqueo(snapshot(liquidacion), proceso.forzar());
         if (bloqueo.isPresent()) {
             return resultado(persona, EstadoLegajoGeneral.OMITIDO, MotivoResultadoGeneral.BLOQUEADA,
                     bloqueo.get().mensaje(), null);
@@ -167,19 +167,19 @@ public class ProcesoGeneralRunner {
             return resultado(persona, EstadoLegajoGeneral.OMITIDO, MotivoResultadoGeneral.SIN_CONTROL,
                     "Faltan datos de control del período.", null);
         }
-        Optional<Inelegibilidad> inelegibilidad = reglas.validarPersona(legajoId, anho, mes);
+        Optional<InelegibilidadGeneral> inelegibilidad = reglas.validarPersona(legajoId, anho, mes);
         if (inelegibilidad.isPresent()) {
             return omitir(proceso, persona, liquidacion, motivo(inelegibilidad.get().motivo()),
                     inelegibilidad.get().mensaje());
         }
-        if (!reglas.periodoLiquidable(legajoId, anho, mes, reglas.novedades(legajoId, anho, mes))) {
+        if (!reglas.periodoLiquidable(legajoId, anho, mes, reglas.codigosNovedades(legajoId, anho, mes))) {
             return omitir(proceso, persona, liquidacion, MotivoResultadoGeneral.PERIODO_NO_LIQUIDABLE,
                     "El período no tiene cargos ni novedades liquidables.");
         }
 
         procesoLiquidacionCrossSlice.liquidar(legajoId, anho, mes, proceso.forzar());
 
-        Optional<LiquidacionView> generada = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> generada = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
         if (generada.isEmpty()) {
             return resultado(persona, EstadoLegajoGeneral.FALLIDO, MotivoResultadoGeneral.NO_LIQUIDABLE,
                     "No se generó la liquidación del legajo; revise los datos del período.", null);
@@ -200,7 +200,7 @@ public class ProcesoGeneralRunner {
             return resultado(persona, EstadoLegajoGeneral.OMITIDO, motivo, detalle, null);
         }
         LiquidacionView previa = liquidacion.get();
-        if (reglas.estaBloqueada(liquidacion)) {
+        if (reglas.estaBloqueada(snapshot(liquidacion))) {
             return resultado(persona, EstadoLegajoGeneral.OMITIDO, motivo,
                     detalle + " La liquidación previa está bloqueada y no se eliminó.", null);
         }
@@ -213,7 +213,7 @@ public class ProcesoGeneralRunner {
             return resultado(persona, EstadoLegajoGeneral.FALLIDO, MotivoResultadoGeneral.ERROR,
                     detalle + " No se pudo eliminar la liquidación previa: " + mensaje(e), null);
         }
-        if (liquidacionCrossSlice.porClaveUnica(persona.legajoId(), proceso.anho(), proceso.mes()).isPresent()) {
+        if (liquidacionGateway.porClaveUnica(persona.legajoId(), proceso.anho(), proceso.mes()).isPresent()) {
             return resultado(persona, EstadoLegajoGeneral.FALLIDO, MotivoResultadoGeneral.ERROR,
                     detalle + " No se eliminó la liquidación previa; revise el bloqueo del período.", null);
         }
@@ -234,10 +234,10 @@ public class ProcesoGeneralRunner {
         Long legajoId = persona.legajoId();
         Integer anho = proceso.anho();
         Integer mes = proceso.mes();
-        Optional<LiquidacionView> liquidacion = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> liquidacion = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
 
         // La generación de cargos nunca fuerza: el legajo bloqueado se omite y se reporta.
-        Optional<Inelegibilidad> bloqueo = reglas.bloqueo(liquidacion, false);
+        Optional<InelegibilidadGeneral> bloqueo = reglas.bloqueo(snapshot(liquidacion), false);
         if (bloqueo.isPresent()) {
             return resultado(persona, EstadoLegajoGeneral.OMITIDO, MotivoResultadoGeneral.BLOQUEADA,
                     bloqueo.get().mensaje(), null);
@@ -245,7 +245,7 @@ public class ProcesoGeneralRunner {
 
         procesoLiquidacionCrossSlice.generarCargos(legajoId, anho, mes);
 
-        List<CargoLiquidacionView> cargos = cargoLiquidacionCrossSlice.porLegajo(legajoId, anho, mes);
+        List<CargoLiquidacionView> cargos = cargoLiquidacionGateway.porLegajo(legajoId, anho, mes);
         int docentes = (int) cargos.stream().filter(CargoLiquidacionView::docente).count();
         int noDocentes = cargos.size() - docentes;
         return resultado(persona, EstadoLegajoGeneral.GENERADO, null,
@@ -256,9 +256,9 @@ public class ProcesoGeneralRunner {
         Long legajoId = persona.legajoId();
         Integer anho = proceso.anho();
         Integer mes = proceso.mes();
-        Optional<LiquidacionView> liquidacion = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> liquidacion = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
 
-        Optional<Inelegibilidad> bloqueo = reglas.bloqueo(liquidacion, proceso.forzar());
+        Optional<InelegibilidadGeneral> bloqueo = reglas.bloqueo(snapshot(liquidacion), proceso.forzar());
         if (bloqueo.isPresent()) {
             return resultado(persona, EstadoLegajoGeneral.OMITIDO, MotivoResultadoGeneral.BLOQUEADA,
                     bloqueo.get().mensaje(), null);
@@ -266,12 +266,16 @@ public class ProcesoGeneralRunner {
 
         procesoLiquidacionCrossSlice.eliminarLiquidacion(legajoId, anho, mes, proceso.forzar());
 
-        if (liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes).isPresent()) {
+        if (liquidacionGateway.porClaveUnica(legajoId, anho, mes).isPresent()) {
             return resultado(persona, EstadoLegajoGeneral.FALLIDO, MotivoResultadoGeneral.NO_LIQUIDABLE,
                     "No se eliminó la liquidación del legajo; revise los datos del período.", null);
         }
         return resultado(persona, EstadoLegajoGeneral.ELIMINADO, null,
                 "Liquidación eliminada correctamente.", null);
+    }
+
+    private static Optional<LiquidacionSnapshotGeneral> snapshot(Optional<LiquidacionView> liquidacion) {
+        return liquidacion.map(v -> new LiquidacionSnapshotGeneral(v.bloqueado(), v.estado(), v.liquida()));
     }
 
     private ResultadoLegajoGeneral resultado(PersonaView persona, EstadoLegajoGeneral estado,
@@ -280,7 +284,7 @@ public class ProcesoGeneralRunner {
                 estado, motivo, truncar(detalle), totalNeto, OffsetDateTime.now());
     }
 
-    private MotivoResultadoGeneral motivo(MotivoInelegibilidad motivo) {
+    private MotivoResultadoGeneral motivo(MotivoInelegibilidadGeneral motivo) {
         return switch (motivo) {
             case BLOQUEADA -> MotivoResultadoGeneral.BLOQUEADA;
             case PERSONA_INEXISTENTE -> MotivoResultadoGeneral.PERSONA_INEXISTENTE;

@@ -2,19 +2,15 @@ package um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper
 
 import org.springframework.stereotype.Component;
 
-import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
-import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
 import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
+import um.haberes.core.hexagonal.personas.dependencia.domain.model.FacultadResumen;
+import um.haberes.core.hexagonal.personas.dependencia.domain.model.GeograficaResumen;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.dto.DependenciaResponse;
+import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.dto.FacultadDependenciaResponse;
+import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.dto.GeograficaDependenciaResponse;
 
 @Component
-@RequiredArgsConstructor
 public class DependenciaDtoMapper {
-
-    private final FacultadDtoMapper facultadDtoMapper;
-
-    private final GeograficaDtoMapper geograficaDtoMapper;
 
     public DependenciaResponse toResponse(Dependencia domain) {
         if (domain == null) {
@@ -26,8 +22,37 @@ public class DependenciaDtoMapper {
                 .acronimo(domain.getAcronimo())
                 .facultadId(domain.getFacultadId())
                 .geograficaId(domain.getGeograficaId())
-                .facultad(facultadDtoMapper.toResponse(domain.getFacultad()))
-                .geografica(geograficaDtoMapper.toResponse(domain.getGeografica()))
+                .facultad(toFacultad(domain.getFacultad()))
+                .geografica(toGeografica(domain.getGeografica()))
+                .build();
+    }
+
+    private FacultadDependenciaResponse toFacultad(FacultadResumen facultad) {
+        if (facultad == null) {
+            return null;
+        }
+        return FacultadDependenciaResponse.builder()
+                .facultadId(facultad.getFacultadId())
+                .nombre(facultad.getNombre())
+                .reducido(facultad.getReducido())
+                .server(facultad.getServer())
+                .backendServer(facultad.getBackendServer())
+                .backendPort(facultad.getBackendPort())
+                .dbName(facultad.getDbName())
+                .dsn(facultad.getDsn())
+                .build();
+    }
+
+    private GeograficaDependenciaResponse toGeografica(GeograficaResumen geografica) {
+        if (geografica == null) {
+            return null;
+        }
+        return GeograficaDependenciaResponse.builder()
+                .geograficaId(geografica.getGeograficaId())
+                .nombre(geografica.getNombre())
+                .reducido(geografica.getReducido())
+                .desarraigo(geografica.getDesarraigo())
+                .geograficaIdReemplazo(geografica.getGeograficaIdReemplazo())
                 .build();
     }
 }

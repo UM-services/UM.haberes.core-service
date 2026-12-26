@@ -14,4 +14,5 @@ public interface GetEtecPresentismoHorasUseCase {
     List<EtecPresentismoHoras> getByPeriodo(Integer anho, Integer mes);
 
     boolean tieneCargosHoras(Long legajoId, Integer anho, Integer mes);
+    boolean existe(Long legajoId, Integer anho, Integer mes);
 }

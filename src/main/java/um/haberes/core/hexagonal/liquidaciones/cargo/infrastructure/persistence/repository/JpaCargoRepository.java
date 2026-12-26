@@ -14,17 +14,11 @@ public interface JpaCargoRepository extends JpaRepository<CargoEntity, Long> {
 
     List<CargoEntity> findAllByLegajoIdOrderByCargoIdDesc(Long legajoId);
 
-    List<CargoEntity> findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaIsNullAndCategoriaDocente(Long legajoId,
-            OffsetDateTime firstDate, Byte docente);
+    List<CargoEntity> findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaIsNullAndCategoriaIdIn(Long legajoId,
+            OffsetDateTime firstDate, List<Integer> categoriaIds);
 
-    List<CargoEntity> findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaGreaterThanEqualAndCategoriaDocente(
-            Long legajoId, OffsetDateTime firstDate, OffsetDateTime lastDate, Byte docente);
-
-    List<CargoEntity> findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaIsNullAndCategoriaNoDocente(Long legajoId,
-            OffsetDateTime firstDate, Byte noDocente);
-
-    List<CargoEntity> findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaGreaterThanEqualAndCategoriaNoDocente(
-            Long legajoId, OffsetDateTime firstDate, OffsetDateTime lastDate, Byte noDocente);
+    List<CargoEntity> findAllByLegajoIdAndFechaAltaLessThanEqualAndFechaBajaGreaterThanEqualAndCategoriaIdIn(
+            Long legajoId, OffsetDateTime firstDate, OffsetDateTime lastDate, List<Integer> categoriaIds);
 
     Optional<CargoEntity> findByCargoId(Long cargoId);
 

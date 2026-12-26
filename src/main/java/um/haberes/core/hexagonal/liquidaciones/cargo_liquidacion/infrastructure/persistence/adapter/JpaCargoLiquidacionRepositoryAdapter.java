@@ -2,6 +2,7 @@ package um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -14,6 +15,12 @@ import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.ou
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.persistence.entity.CargoLiquidacionEntity;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.persistence.mapper.CargoLiquidacionMapper;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.persistence.repository.JpaCargoLiquidacionRepository;
+import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.in.GetCategoriasByCategoriaIdsUseCase;
+import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.in.GetCategoriasDocentesUseCase;
+import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.in.GetCategoriasNoDocentesUseCase;
+import um.haberes.core.hexagonal.personas.dependencia.domain.ports.in.GetDependenciaByIdUseCase;
+import um.haberes.core.hexagonal.personas.dependencia.domain.ports.in.GetDependenciasByIdsUseCase;
+import um.haberes.core.hexagonal.personas.persona.domain.ports.in.GetPersonasByLegajoIdsUseCase;
 
 @Component
 @RequiredArgsConstructor
@@ -24,6 +31,12 @@ public class JpaCargoLiquidacionRepositoryAdapter implements CargoLiquidacionRep
 
     private final JpaCargoLiquidacionRepository jpaCargoLiquidacionRepository;
     private final CargoLiquidacionMapper cargoLiquidacionMapper;
+    private final GetDependenciaByIdUseCase dependenciaUseCase;
+    private final GetCategoriasDocentesUseCase getCategoriasDocentesUseCase;
+    private final GetCategoriasNoDocentesUseCase getCategoriasNoDocentesUseCase;
+    private final GetPersonasByLegajoIdsUseCase getPersonasByLegajoIdsUseCase;
+    private final GetDependenciasByIdsUseCase getDependenciasByIdsUseCase;
+    private final GetCategoriasByCategoriaIdsUseCase getCategoriasByCategoriaIdsUseCase;
 
     @Override
     public CargoLiquidacion save(CargoLiquidacion cargoLiquidacion) {
@@ -57,6 +70,11 @@ public class JpaCargoLiquidacionRepositoryAdapter implements CargoLiquidacionRep
     }
 
     @Override
+    public List<CargoLiquidacion> findAllByLegajoIdInAndAnhoAndMes(List<Long> legajoIds, Integer anho, Integer mes) {
+        return toDomainList(jpaCargoLiquidacionRepository.findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes));
+    }
+
+    @Override
     public List<CargoLiquidacion> findAllByAnhoAndMes(Integer anho, Integer mes) {
         return toDomainList(jpaCargoLiquidacionRepository.findAllByAnhoAndMes(anho, mes));
     }
@@ -64,33 +82,31 @@ public class JpaCargoLiquidacionRepositoryAdapter implements CargoLiquidacionRep
     @Override
     public List<CargoLiquidacion> findAllByLegajoIdAndAnhoAndMesAndCategoriaDocente(Long legajoId, Integer anho,
             Integer mes, Byte docente) {
-        return toDomainList(
-                jpaCargoLiquidacionRepository.findAllByLegajoIdAndAnhoAndMesAndCategoriaDocente(legajoId, anho, mes,
-                        docente));
+        return toDomainList(jpaCargoLiquidacionRepository.findAllByLegajoIdAndAnhoAndMesAndCategoriaIdIn(
+                legajoId, anho, mes, categoriaIds(getCategoriasDocentesUseCase.getCategoriasDocentes())));
     }
 
     @Override
     public List<CargoLiquidacion> findAllByLegajoIdAndAnhoAndMesAndCategoriaNoDocente(Long legajoId, Integer anho,
             Integer mes, Byte noDocente) {
-        return toDomainList(
-                jpaCargoLiquidacionRepository.findAllByLegajoIdAndAnhoAndMesAndCategoriaNoDocente(legajoId, anho, mes,
-                        noDocente));
+        return toDomainList(jpaCargoLiquidacionRepository.findAllByLegajoIdAndAnhoAndMesAndCategoriaIdIn(
+                legajoId, anho, mes, categoriaIds(getCategoriasNoDocentesUseCase.getCategoriasNoDocentes())));
     }
 
     @Override
     public List<CargoLiquidacion> findAllByLegajoIdAndAnhoAndMesAndDependenciaFacultadIdAndCategoriaDocente(
             Long legajoId, Integer anho, Integer mes, Integer facultadId, Byte docente) {
-        return toDomainList(jpaCargoLiquidacionRepository
-                .findAllByLegajoIdAndAnhoAndMesAndDependenciaFacultadIdAndCategoriaDocente(legajoId, anho, mes,
-                        facultadId, docente));
+        return toDomainList(filtrarPorFacultad(jpaCargoLiquidacionRepository
+                .findAllByLegajoIdAndAnhoAndMesAndCategoriaIdIn(legajoId, anho, mes,
+                        categoriaIds(getCategoriasDocentesUseCase.getCategoriasDocentes())), facultadId));
     }
 
     @Override
     public List<CargoLiquidacion> findAllByLegajoIdAndAnhoAndMesAndDependenciaFacultadIdAndCategoriaNoDocente(
             Long legajoId, Integer anho, Integer mes, Integer facultadId, Byte noDocente) {
-        return toDomainList(jpaCargoLiquidacionRepository
-                .findAllByLegajoIdAndAnhoAndMesAndDependenciaFacultadIdAndCategoriaNoDocente(legajoId, anho, mes,
-                        facultadId, noDocente));
+        return toDomainList(filtrarPorFacultad(jpaCargoLiquidacionRepository
+                .findAllByLegajoIdAndAnhoAndMesAndCategoriaIdIn(legajoId, anho, mes,
+                        categoriaIds(getCategoriasNoDocentesUseCase.getCategoriasNoDocentes())), facultadId));
     }
 
     @Override
@@ -190,9 +206,62 @@ public class JpaCargoLiquidacionRepositoryAdapter implements CargoLiquidacionRep
                 situacion, categoriaIds);
     }
 
-    private List<CargoLiquidacion> toDomainList(List<CargoLiquidacionEntity> entities) {
+    private List<Integer> categoriaIds(List<um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria> categorias) {
+        return categorias.stream()
+                .map(um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria::getCategoriaId)
+                .filter(Objects::nonNull).distinct().toList();
+    }
+
+    private List<CargoLiquidacionEntity> filtrarPorFacultad(List<CargoLiquidacionEntity> entities,
+            Integer facultadId) {
+        if (entities == null) {
+            return List.of();
+        }
         return entities.stream()
-                .map(cargoLiquidacionMapper::toDomain)
-                .collect(Collectors.toList());
+                .filter(entity -> entity.getDependenciaId() != null)
+                .filter(entity -> dependenciaUseCase.getDependenciaById(entity.getDependenciaId())
+                        .map(dependencia -> Objects.equals(dependencia.getFacultadId(), facultadId))
+                        .orElse(false))
+                .toList();
+    }
+
+    private List<CargoLiquidacion> toDomainList(List<CargoLiquidacionEntity> entities) {
+        if (entities == null || entities.isEmpty()) {
+            return List.of();
+        }
+        List<Long> legajoIds = entities.stream()
+                .map(CargoLiquidacionEntity::getLegajoId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        var personas = legajoIds.isEmpty() ? java.util.Map.<Long, Object>of()
+                : getPersonasByLegajoIdsUseCase.getPersonasByLegajoIds(legajoIds).stream()
+                        .collect(Collectors.toMap(
+                                um.haberes.core.hexagonal.personas.persona.domain.model.Persona::getLegajoId,
+                                p -> (Object) p, (a, b) -> a));
+        java.util.Set<Integer> dependenciaIds = entities.stream()
+                .map(CargoLiquidacionEntity::getDependenciaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        var dependencias = dependenciaIds.isEmpty() ? java.util.Map.<Integer, Object>of()
+                : getDependenciasByIdsUseCase.getDependenciasByIds(dependenciaIds).stream()
+                        .collect(Collectors.toMap(
+                                um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia::getDependenciaId,
+                                d -> (Object) d, (a, b) -> a));
+        java.util.Set<Integer> categoriaIds = entities.stream()
+                .map(CargoLiquidacionEntity::getCategoriaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        var categorias = categoriaIds.isEmpty() ? java.util.Map.<Integer, Object>of()
+                : getCategoriasByCategoriaIdsUseCase.getCategoriasByCategoriaIds(categoriaIds).stream()
+                        .collect(Collectors.toMap(
+                                um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria::getCategoriaId,
+                                c -> (Object) c, (a, b) -> a));
+        return entities.stream()
+                .map(entity -> cargoLiquidacionMapper.toDomain(entity,
+                        entity.getLegajoId() == null ? null : (um.haberes.core.hexagonal.personas.persona.domain.model.Persona) personas.get(entity.getLegajoId()),
+                        entity.getDependenciaId() == null ? null : (um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia) dependencias.get(entity.getDependenciaId()),
+                        entity.getCategoriaId() == null ? null : (um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria) categorias.get(entity.getCategoriaId())))
+                .toList();
     }
 }

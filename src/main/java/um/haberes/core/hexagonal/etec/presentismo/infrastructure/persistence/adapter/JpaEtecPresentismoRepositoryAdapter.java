@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import um.haberes.core.hexagonal.etec.asignacion_cargo.domain.ports.in.GetEtecAsignacionCargoUseCase;
 import um.haberes.core.hexagonal.etec.presentismo.domain.model.EtecPresentismo;
 import um.haberes.core.hexagonal.etec.presentismo.domain.ports.out.EtecPresentismoRepository;
 import um.haberes.core.hexagonal.etec.presentismo.infrastructure.persistence.entity.EtecPresentismoEntity;
@@ -22,6 +23,7 @@ public class JpaEtecPresentismoRepositoryAdapter implements EtecPresentismoRepos
     private final JpaEtecPresentismoRepository jpaRepository;
     private final EtecPresentismoMapper mapper;
     private final EntityManager entityManager;
+    private final GetEtecAsignacionCargoUseCase getEtecAsignacionCargoUseCase;
 
     @Override
     public EtecPresentismo save(EtecPresentismo presentismo) {
@@ -51,8 +53,15 @@ public class JpaEtecPresentismoRepositoryAdapter implements EtecPresentismoRepos
 
     @Override
     public List<EtecPresentismo> findAllByLegajoIdAndPeriodo(Long legajoId, Integer anho, Integer mes) {
+        List<Long> asignacionIds = getEtecAsignacionCargoUseCase.getByLegajo(legajoId).stream()
+                .map(asignacion -> asignacion.getAsignacionCargoId())
+                .toList();
+        if (asignacionIds.isEmpty()) {
+            return List.of();
+        }
         return toDomainList(jpaRepository
-                .findAllByAsignacionLegajoIdAndAnhoAndMesOrderByPresentismoIdAsc(legajoId, anho, mes));
+                .findAllByAsignacionCargoIdInAndAnhoAndMesOrderByPresentismoIdAsc(
+                        asignacionIds, anho, mes));
     }
 
     @Override

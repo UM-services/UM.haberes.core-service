@@ -18,8 +18,8 @@ import jakarta.persistence.EntityManager;
 
 import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
 import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.entity.CategoriaEntity;
-import um.haberes.core.model.CategoriaPeriodoEntity;
-import um.haberes.core.repository.JpaCategoriaPeriodoRepository;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.entity.CategoriaPeriodoEntity;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.repository.JpaCategoriaPeriodoRepository;
 
 @SpringBootTest
 @Transactional

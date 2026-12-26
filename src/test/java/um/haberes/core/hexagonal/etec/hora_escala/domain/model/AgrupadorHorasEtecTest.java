@@ -9,24 +9,24 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import um.haberes.core.hexagonal.cursos.curso.domain.model.Curso;
-import um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo;
 import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecException;
 
 class AgrupadorHorasEtecTest {
 
-    private CursoCargo cursoCargo(Long legajoId, Integer facultadId, Integer geograficaId,
-                                  String horas) {
-        return CursoCargo.builder()
+    private CursoHorasEtec cursoCargo(Long legajoId, Integer facultadId, Integer geograficaId,
+                                      String horas) {
+        return CursoHorasEtec.builder()
+                .cursoId(10L)
                 .legajoId(legajoId)
+                .facultadId(facultadId)
+                .geograficaId(geograficaId)
                 .horasSemanales(horas == null ? null : new BigDecimal(horas))
-                .curso(Curso.builder().facultadId(facultadId).geograficaId(geograficaId).build())
                 .build();
     }
 
     @Test
     void sumaLasHorasDeLaEtecPorLegajoYSede() {
-        List<CursoCargo> cursos = List.of(
+        List<CursoHorasEtec> cursos = List.of(
                 cursoCargo(2559L, 15, 1, "6.00"),
                 cursoCargo(2559L, 15, 1, "5.00"),
                 cursoCargo(2559L, 15, 2, "3.00"),
@@ -41,7 +41,7 @@ class AgrupadorHorasEtecTest {
 
     @Test
     void ignoraLosCursosDeOtrasFacultades() {
-        List<CursoCargo> cursos = List.of(
+        List<CursoHorasEtec> cursos = List.of(
                 cursoCargo(2559L, 3, 1, "10.00"),
                 cursoCargo(2559L, 15, 1, "6.00"));
 
@@ -54,7 +54,7 @@ class AgrupadorHorasEtecTest {
 
     @Test
     void imputaTodasLasHorasAlLegajoIndicado() {
-        List<CursoCargo> cursos = List.of(
+        List<CursoHorasEtec> cursos = List.of(
                 cursoCargo(null, 15, 1, "4.00"),
                 cursoCargo(2030L, 15, 1, "2.00"));
 
@@ -67,7 +67,7 @@ class AgrupadorHorasEtecTest {
 
     @Test
     void lasHorasSinDatoCuentanComoCero() {
-        List<CursoCargo> cursos = List.of(cursoCargo(2559L, 15, 1, null));
+        List<CursoHorasEtec> cursos = List.of(cursoCargo(2559L, 15, 1, null));
 
         Map<Long, Map<Integer, BigDecimal>> horas = AgrupadorHorasEtec.porLegajoYSede(cursos, null);
 
@@ -76,7 +76,7 @@ class AgrupadorHorasEtecTest {
 
     @Test
     void horasEnSedeDevuelveLaSedeOElTotalDelLegajo() {
-        List<CursoCargo> cursos = List.of(
+        List<CursoHorasEtec> cursos = List.of(
                 cursoCargo(2559L, 15, 1, "11.00"),
                 cursoCargo(2559L, 15, 2, "3.00"));
 
@@ -92,7 +92,7 @@ class AgrupadorHorasEtecTest {
 
     @Test
     void unCursoEtecSinLegajoNoSePuedeAgrupar() {
-        List<CursoCargo> cursos = List.of(cursoCargo(null, 15, 1, "6.00"));
+        List<CursoHorasEtec> cursos = List.of(cursoCargo(null, 15, 1, "6.00"));
 
         assertThatThrownBy(() -> AgrupadorHorasEtec.porLegajoYSede(cursos, null))
                 .isInstanceOf(EscalaHoraEtecException.class)
@@ -101,7 +101,7 @@ class AgrupadorHorasEtecTest {
 
     @Test
     void unCursoEtecSinGeograficaNoSePuedeAgrupar() {
-        List<CursoCargo> cursos = List.of(cursoCargo(2559L, 15, null, "6.00"));
+        List<CursoHorasEtec> cursos = List.of(cursoCargo(2559L, 15, null, "6.00"));
 
         assertThatThrownBy(() -> AgrupadorHorasEtec.porLegajoYSede(cursos, null))
                 .isInstanceOf(EscalaHoraEtecException.class)

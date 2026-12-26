@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.liquidaciones.afip_concepto_sueldo.infrastructure.web.dto.AfipConceptoSueldoResponse;
 
 @Getter
 @Setter

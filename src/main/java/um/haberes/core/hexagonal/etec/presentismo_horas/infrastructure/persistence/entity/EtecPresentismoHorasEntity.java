@@ -14,7 +14,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.model.AuditableEntity;
 
 @Entity
@@ -41,8 +40,4 @@ public class EtecPresentismoHorasEntity extends AuditableEntity {
     private Integer mes = null;
 
     private String motivo = null;
-
-    @OneToOne
-    @JoinColumn(name = "legajoId", insertable = false, updatable = false)
-    private PersonaEntity persona = null;
 }

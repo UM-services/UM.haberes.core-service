@@ -15,9 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
-import um.haberes.core.hexagonal.liquidaciones.afip_concepto_sueldo.infrastructure.web.mapper.AfipConceptoSueldoDtoMapper;
-import um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.web.mapper.CodigoDtoMapper;
+import um.haberes.core.hexagonal.liquidaciones.item.domain.model.CodigoItem;
 import um.haberes.core.hexagonal.liquidaciones.item.application.exception.ItemException;
 import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
@@ -27,7 +25,7 @@ import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.web.mapper.It
 import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
 import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
+import um.haberes.core.hexagonal.liquidaciones.item.domain.model.PersonaItem;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
 
 import java.math.BigDecimal;
@@ -59,8 +57,7 @@ class ItemControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new ItemController(service, new ItemDtoMapper(new CodigoDtoMapper(new AfipConceptoSueldoDtoMapper()),
-                new PersonaDtoMapper(new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper()))));
+        controller = new ItemController(service, new ItemDtoMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -95,11 +92,10 @@ class ItemControllerTest {
     @Test
     void toResponse_includesNestedCodigoAndPersonaForLegacyClients() {
         Item item = sampleItem();
-        item.setCodigo(Codigo.builder().codigoId(5).nombre("Básico").build());
-        item.setPersona(Persona.builder().legajoId(123L).apellido("Perez").nombre("Juan").build());
+        item.setCodigo(CodigoItem.builder().codigoId(5).nombre("Básico").build());
+        item.setPersona(PersonaItem.builder().legajoId(123L).apellido("Perez").nombre("Juan").build());
 
-        ItemDtoMapper mapper = new ItemDtoMapper(new CodigoDtoMapper(new AfipConceptoSueldoDtoMapper()),
-                new PersonaDtoMapper(new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper())));
+        ItemDtoMapper mapper = new ItemDtoMapper();
         ItemResponse response = mapper.toResponse(item);
 
         assertNotNull(response.getCodigo());

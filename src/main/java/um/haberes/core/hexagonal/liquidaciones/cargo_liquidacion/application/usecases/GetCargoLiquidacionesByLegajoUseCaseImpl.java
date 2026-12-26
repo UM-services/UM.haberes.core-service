@@ -19,4 +19,9 @@ public class GetCargoLiquidacionesByLegajoUseCaseImpl implements GetCargoLiquida
     public List<CargoLiquidacion> getCargosByLegajo(Long legajoId, Integer anho, Integer mes) {
         return cargoLiquidacionRepository.findAllByLegajoIdAndAnhoAndMes(legajoId, anho, mes);
     }
+
+    @Override
+    public List<CargoLiquidacion> getCargosByPeriodo(Integer anho, Integer mes) {
+        return cargoLiquidacionRepository.findAllByAnhoAndMes(anho, mes);
+    }
 }

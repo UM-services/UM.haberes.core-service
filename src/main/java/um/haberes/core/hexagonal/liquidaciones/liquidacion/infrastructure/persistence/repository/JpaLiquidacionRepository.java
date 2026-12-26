@@ -41,11 +41,11 @@ public interface JpaLiquidacionRepository extends JpaRepository<LiquidacionEntit
     List<LiquidacionEntity> findAllByLegajoId(Long legajoId, Sort sort);
 
     List<LiquidacionEntity> findAllByDependenciaIdAndAnhoAndMesAndSalida(Integer dependenciaId, Integer anho,
-                                                                   Integer mes, String salida, Sort sort);
+                                                                   Integer mes, String salida);
 
-    List<LiquidacionEntity> findAllByAnhoAndMesAndFechaAcreditacionNotNull(Integer anho, Integer mes, Sort sort);
+    List<LiquidacionEntity> findAllByAnhoAndMesAndFechaAcreditacionNotNull(Integer anho, Integer mes);
 
-    List<LiquidacionEntity> findAllByAnhoAndMesAndFechaAcreditacionNotNullAndLegajoIdIn(Integer anho, Integer mes, List<Long> legajoIds, Sort and);
+    List<LiquidacionEntity> findAllByAnhoAndMesAndFechaAcreditacionNotNullAndLegajoIdIn(Integer anho, Integer mes, List<Long> legajoIds);
 
     Optional<LiquidacionEntity> findByLiquidacionId(Long liquidacionId);
 

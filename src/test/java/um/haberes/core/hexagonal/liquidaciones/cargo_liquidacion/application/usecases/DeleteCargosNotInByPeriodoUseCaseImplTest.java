@@ -16,8 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import um.haberes.core.audit.AuditBulkScope;
 import um.haberes.core.audit.AuditBulkService;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionRepository;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CategoriaGeneracionGateway;
 
 @ExtendWith(MockitoExtension.class)
 class DeleteCargosNotInByPeriodoUseCaseImplTest {
@@ -26,7 +26,7 @@ class DeleteCargosNotInByPeriodoUseCaseImplTest {
     private CargoLiquidacionRepository cargoLiquidacionRepository;
 
     @Mock
-    private CategoriaRepository categoriaRepository;
+    private CategoriaGeneracionGateway categoriaRepository;
 
     @Mock
     private AuditBulkService auditBulk;
@@ -40,9 +40,9 @@ class DeleteCargosNotInByPeriodoUseCaseImplTest {
     @Test
     void protegeLasCategoriasEtecDelPeriodo() {
         when(auditBulk.begin(any())).thenReturn(auditScope);
-        when(categoriaRepository.findAllByPeriodo(2026, 11)).thenReturn(List.of(
-                Categoria.builder().categoriaId(992).puntos(new BigDecimal("1738.00")).build(),
-                Categoria.builder().categoriaId(1).puntos(BigDecimal.ZERO).build()));
+        when(categoriaRepository.porPeriodo(2026, 11)).thenReturn(List.of(
+                CategoriaLiquidacion.builder().categoriaId(992).puntos(new BigDecimal("1738.00")).build(),
+                CategoriaLiquidacion.builder().categoriaId(1).puntos(BigDecimal.ZERO).build()));
 
         useCase.deleteCargosNotInByPeriodo(List.of(100L), 2026, 11);
 

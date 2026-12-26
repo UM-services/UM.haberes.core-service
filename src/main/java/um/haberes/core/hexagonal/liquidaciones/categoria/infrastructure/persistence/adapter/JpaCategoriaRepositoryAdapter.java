@@ -16,10 +16,11 @@ import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
 import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
 import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.entity.CategoriaEntity;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.entity.CategoriaPeriodoEntity;
+import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.repository.JpaCategoriaPeriodoRepository;
 import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.mapper.CategoriaMapper;
 import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.persistence.repository.JpaCategoriaRepository;
-import um.haberes.core.model.CategoriaPeriodoEntity;
-import um.haberes.core.repository.JpaCategoriaPeriodoRepository;
+
 
 @Component
 @RequiredArgsConstructor

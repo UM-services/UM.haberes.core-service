@@ -21,17 +21,7 @@ import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.
 public interface JpaCargoLiquidacionRepository extends JpaRepository<CargoLiquidacionEntity, Long>,
         CargoLiquidacionRepositoryCustom {
 
-    List<CargoLiquidacionEntity> findAllByLegajoIdAndAnhoAndMesAndDependenciaFacultadIdAndCategoriaDocente(Long legajoId, Integer anho, Integer mes, Integer facultadId, Byte docente);
-
-    List<CargoLiquidacionEntity> findAllByLegajoIdAndAnhoAndMesAndDependenciaFacultadIdAndCategoriaNoDocente(Long legajoId, Integer anho, Integer mes, Integer facultadId, Byte noDocente);
-
-    List<CargoLiquidacionEntity> findAllByLegajoIdAndAnhoAndMesAndCategoriaDocente(Long legajoId, Integer anho,
-            Integer mes, Byte docente);
-
     List<CargoLiquidacionEntity> findAllByLegajoIdInAndAnhoAndMes(List<Long> legajoIds, Integer anho, Integer mes);
-
-    List<CargoLiquidacionEntity> findAllByLegajoIdAndAnhoAndMesAndCategoriaNoDocente(Long legajoId, Integer anho,
-            Integer mes, Byte noDocente);
 
     List<CargoLiquidacionEntity> findAllByLegajoIdAndAnhoAndMesAndSituacion(Long legajoId, Integer anho, Integer mes,
                                                                       String situacion);

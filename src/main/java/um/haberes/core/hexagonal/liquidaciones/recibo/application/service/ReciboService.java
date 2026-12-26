@@ -26,19 +26,12 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.configuracion.empresa.application.service.EmpresaService;
-import um.haberes.core.hexagonal.configuracion.empresa.domain.model.Empresa;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.application.service.CargoLiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion;
-import um.haberes.core.hexagonal.liquidaciones.contribucion.application.service.ContribucionCalculoService;
-import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.ContribucionLegajo;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.hexagonal.liquidaciones.item_detalle.application.service.ItemDetalleService;
-import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.ItemDetalle;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
 import um.haberes.core.hexagonal.liquidaciones.recibo.application.exception.ReciboException;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ContribucionLegajoRecibo;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.EmpresaReciboView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ItemDetalleReciboView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ItemReciboView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.LiquidacionReciboView;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.Recibo;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ReciboContenido;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ReciboContenido.Empleador;
@@ -46,12 +39,17 @@ import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ReciboConteni
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ReciboContenido.Periodo;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ReciboContenido.Trabajador;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ReciboEvento;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.CargoLiquidacionReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ContribucionReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.EmpresaReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ItemDetalleReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ItemReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.LiquidacionReciboGateway;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ReciboEventoRepository;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ReciboRepository;
-import um.haberes.core.model.CodigoGrupoEntity;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.service.CodigoGrupoService;
-import um.haberes.core.service.ControlService;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ReciboMaestrosGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.CodigoGrupoView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ControlPeriodoView;
 
 @Service
 @RequiredArgsConstructor
@@ -69,14 +67,13 @@ public class ReciboService {
 
     private final ReciboRepository reciboRepository;
     private final ReciboEventoRepository eventoRepository;
-    private final EmpresaService empresaService;
-    private final LiquidacionService liquidacionService;
-    private final ControlService controlService;
-    private final ItemService itemService;
-    private final ItemDetalleService itemDetalleService;
-    private final CodigoGrupoService codigoGrupoService;
-    private final ContribucionCalculoService contribucionCalculoService;
-    private final CargoLiquidacionService cargoLiquidacionService;
+    private final EmpresaReciboGateway empresaGateway;
+    private final LiquidacionReciboGateway liquidacionGateway;
+    private final ReciboMaestrosGateway maestrosCrossSlice;
+    private final ItemReciboGateway itemGateway;
+    private final ItemDetalleReciboGateway itemDetalleGateway;
+    private final ContribucionReciboGateway contribucionGateway;
+    private final CargoLiquidacionReciboGateway cargoLiquidacionGateway;
     private final ObjectMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     public List<Recibo> findByLegajo(Long legajoId, Integer anho, Integer mes) {
@@ -179,35 +176,34 @@ public class ReciboService {
     }
 
     private ReciboContenido construir(Long legajoId, Integer anho, Integer mes, String tipo) {
-        Liquidacion liquidacion = liquidacionService
-                .getLiquidacionesByPeriodoLegajo(anho, mes, legajoId, 0)
-                .stream().findFirst()
+        LiquidacionReciboView liquidacion = liquidacionGateway
+                .porPeriodoLegajo(anho, mes, legajoId, 0)
                 .orElseThrow(() -> new ReciboException(
                         "No hay liquidación para el legajo " + legajoId + " en " + textoPeriodo(anho, mes)));
-        Empresa empresa = empresaService.findActual()
+        EmpresaReciboView empresa = empresaGateway.findActual()
                 .orElseThrow(() -> new ReciboException("Configure la empresa emisora antes de emitir recibos"));
-        ControlEntity control = controlService.findByPeriodo(anho, mes);
-        List<Item> items = itemService.getItemsByLegajo(legajoId, anho, mes);
+        ControlPeriodoView control = maestrosCrossSlice.controlPeriodo(anho, mes);
+        List<ItemReciboView> items = itemGateway.porLegajo(legajoId, anho, mes);
         if (items.isEmpty()) {
             throw new ReciboException("El legajo " + legajoId + " no tiene items en el período");
         }
-        List<ItemDetalle> detalles = itemDetalleService.findAll(legajoId, anho, mes);
+        List<ItemDetalleReciboView> detalles = itemDetalleGateway.findAll(legajoId, anho, mes);
         if (detalles.isEmpty()) {
-            detalles = itemDetalleService.generar(legajoId, anho, mes);
+            detalles = itemDetalleGateway.generar(legajoId, anho, mes);
         }
-        Map<Integer, ItemDetalle> traza = detalles.stream()
-                .collect(Collectors.toMap(ItemDetalle::getCodigoId, detalle -> detalle, (a, b) -> a));
-        Map<Integer, CodigoGrupoEntity> grupos = codigoGrupoService.findAll().stream()
-                .collect(Collectors.toMap(CodigoGrupoEntity::getCodigoId, grupo -> grupo, (a, b) -> a));
+        Map<Integer, ItemDetalleReciboView> traza = detalles.stream()
+                .collect(Collectors.toMap(ItemDetalleReciboView::codigoId, detalle -> detalle, (a, b) -> a));
+        Map<Integer, CodigoGrupoView> grupos = maestrosCrossSlice.gruposCodigo().stream()
+                .collect(Collectors.toMap(CodigoGrupoView::codigoId, grupo -> grupo, (a, b) -> a));
 
         List<Linea> remunerativos = new ArrayList<>();
         List<Linea> noRemunerativos = new ArrayList<>();
         List<Linea> deducciones = new ArrayList<>();
-        for (Item item : items) {
-            if (esTotal(item.getCodigoId())) {
+        for (ItemReciboView item : items) {
+            if (esTotal(item.codigoId())) {
                 continue;
             }
-            CodigoGrupoEntity grupo = grupos.get(item.getCodigoId());
+            CodigoGrupoView grupo = grupos.get(item.codigoId());
             if (grupo == null) {
                 continue;
             }
@@ -215,7 +211,7 @@ public class ReciboService {
             if (seccion == null) {
                 continue;
             }
-            Linea linea = linea(seccion, item, traza.get(item.getCodigoId()));
+            Linea linea = linea(seccion, item, traza.get(item.codigoId()));
             if (SECCION_REMUNERATIVO.equals(seccion)) {
                 remunerativos.add(linea);
             } else if (SECCION_NO_REMUNERATIVO.equals(seccion)) {
@@ -225,13 +221,13 @@ public class ReciboService {
             }
         }
 
-        ContribucionLegajo contribucion = contribucionCalculoService
-                .calcular(anho, mes, List.of(legajoId)).stream().findFirst().orElse(null);
+        ContribucionLegajoRecibo contribucion = contribucionGateway
+                .calcularLegajo(anho, mes, legajoId).orElse(null);
         List<Linea> contribuciones = contribucion == null ? List.of()
                 : contribucion.lineas().stream()
                         .map(linea -> new Linea(SECCION_CONTRIBUCION, linea.codigo(), linea.nombre(),
                                 BigDecimal.ONE, "U", linea.base(), linea.tasa(), linea.importe(),
-                                linea.rubro() == null ? null : linea.rubro().name()))
+                                linea.rubro()))
                         .toList();
 
         BigDecimal totalRemunerativo = importe(items, CODIGO_TOTAL_REMUNERATIVO,
@@ -246,8 +242,8 @@ public class ReciboService {
                 .add(totalContribuciones).setScale(2, java.math.RoundingMode.HALF_UP);
 
         return new ReciboContenido(anho, mes, tipo, null,
-                new Empleador(empresa.getRazonSocial(), empresa.getCuit(), empresa.getDomicilio(),
-                        empresa.getLocalidad()),
+                new Empleador(empresa.razonSocial(), empresa.cuit(), empresa.domicilio(),
+                        empresa.localidad()),
                 trabajador(liquidacion, legajoId, anho, mes),
                 periodo(control),
                 remunerativos, noRemunerativos, deducciones, contribuciones,
@@ -255,43 +251,42 @@ public class ReciboService {
                 neto, costoTotalEmpleador);
     }
 
-    private Trabajador trabajador(Liquidacion liquidacion, Long legajoId, Integer anho, Integer mes) {
-        var persona = liquidacion.getPersona();
-        String nombre = persona == null ? "" : persona.getApellidoNombre();
-        String cuil = persona == null ? "" : persona.getCuil();
-        String documento = persona == null || persona.getDocumento() == null ? ""
-                : persona.getDocumento().toPlainString();
-        String fechaIngreso = persona == null ? "" : fecha(persona.getAltaAdministrativa() != null
-                ? persona.getAltaAdministrativa() : persona.getAltaDocente());
-        String categoria = cargoLiquidacionService.findAllByLegajo(legajoId, anho, mes).stream()
-                .map(CargoLiquidacion::getCategoriaNombre)
-                .filter(valor -> valor != null && !valor.isBlank())
-                .findFirst().orElse("");
+    private Trabajador trabajador(LiquidacionReciboView liquidacion, Long legajoId, Integer anho, Integer mes) {
+        String nombre = liquidacion.personaPresente() ? liquidacion.apellidoNombre() : "";
+        String cuil = liquidacion.personaPresente() ? liquidacion.cuil() : "";
+        String documento = liquidacion.personaPresente() && liquidacion.documento() != null
+                ? liquidacion.documento().toPlainString() : "";
+        String fechaIngreso = liquidacion.personaPresente()
+                ? fecha(liquidacion.altaAdministrativa() != null
+                        ? liquidacion.altaAdministrativa() : liquidacion.altaDocente())
+                : "";
+        String categoria = cargoLiquidacionGateway.primeraCategoriaNombre(legajoId, anho, mes)
+                .orElse("");
         return new Trabajador(legajoId, cuil, documento, nombre, categoria, fechaIngreso, "");
     }
 
-    private Periodo periodo(ControlEntity control) {
-        return new Periodo(fecha(control.getFechaDesde()), fecha(control.getFechaHasta()),
-                fecha(control.getFechaPago()), fecha(control.getFechaDeposito()));
+    private Periodo periodo(ControlPeriodoView control) {
+        return new Periodo(fecha(control.fechaDesde()), fecha(control.fechaHasta()),
+                fecha(control.fechaPago()), fecha(control.fechaDeposito()));
     }
 
-    private Linea linea(String seccion, Item item, ItemDetalle detalle) {
-        BigDecimal cantidad = detalle == null ? BigDecimal.ONE : detalle.getCantidad();
-        String unidad = detalle == null ? "U" : detalle.getUnidad();
-        BigDecimal base = detalle == null ? item.getImporte() : detalle.getBaseCalculo();
-        BigDecimal porcentaje = detalle == null ? null : detalle.getPorcentaje();
-        return new Linea(seccion, String.valueOf(item.getCodigoId()),
-                item.getCodigoNombre(), cantidad, unidad, base, porcentaje, item.getImporte(), null);
+    private Linea linea(String seccion, ItemReciboView item, ItemDetalleReciboView detalle) {
+        BigDecimal cantidad = detalle == null ? BigDecimal.ONE : detalle.cantidad();
+        String unidad = detalle == null ? "U" : detalle.unidad();
+        BigDecimal base = detalle == null ? item.importe() : detalle.baseCalculo();
+        BigDecimal porcentaje = detalle == null ? null : detalle.porcentaje();
+        return new Linea(seccion, String.valueOf(item.codigoId()),
+                item.codigoNombre(), cantidad, unidad, base, porcentaje, item.importe(), null);
     }
 
-    private String seccion(CodigoGrupoEntity grupo) {
-        if (grupo.getRemunerativo() != null && grupo.getRemunerativo() == 1) {
+    private String seccion(CodigoGrupoView grupo) {
+        if (grupo.remunerativo() != null && grupo.remunerativo() == 1) {
             return SECCION_REMUNERATIVO;
         }
-        if (grupo.getNoRemunerativo() != null && grupo.getNoRemunerativo() == 1) {
+        if (grupo.noRemunerativo() != null && grupo.noRemunerativo() == 1) {
             return SECCION_NO_REMUNERATIVO;
         }
-        if (grupo.getDeduccion() != null && grupo.getDeduccion() == 1) {
+        if (grupo.deduccion() != null && grupo.deduccion() == 1) {
             return SECCION_DEDUCCION;
         }
         return null;
@@ -303,10 +298,10 @@ public class ReciboService {
                 || codigoId == CODIGO_TOTAL_DEDUCCIONES || codigoId == CODIGO_NETO);
     }
 
-    private BigDecimal importe(List<Item> items, int codigoId, BigDecimal defaultValue) {
+    private BigDecimal importe(List<ItemReciboView> items, int codigoId, BigDecimal defaultValue) {
         return items.stream()
-                .filter(item -> item.getCodigoId() != null && item.getCodigoId() == codigoId)
-                .map(item -> item.getImporte() == null ? BigDecimal.ZERO : item.getImporte())
+                .filter(item -> item.codigoId() != null && item.codigoId() == codigoId)
+                .map(item -> item.importe() == null ? BigDecimal.ZERO : item.importe())
                 .findFirst().orElse(defaultValue)
                 .setScale(2, java.math.RoundingMode.HALF_UP);
     }

@@ -11,22 +11,22 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.crossslice.antiguedad.AntiguedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.antiguedad.model.AntiguedadView;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.cargos_clase.CargoClaseCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargos_clase.model.CargoConClaseView;
-import um.haberes.core.hexagonal.crossslice.control.ControlCrossSlice;
-import um.haberes.core.hexagonal.crossslice.control.model.ControlView;
-import um.haberes.core.hexagonal.crossslice.item.ItemCrossSlice;
-import um.haberes.core.hexagonal.crossslice.item.model.ItemView;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
-import um.haberes.core.hexagonal.crossslice.persona.PersonaCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.AntiguedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AntiguedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.CargoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.CargoClaseGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.CargoConClaseView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ControlPeriodoGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ControlView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ItemView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ItemGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.PersonaGateway;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AccionesLiquidacionIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.FichaLiquidacionIndividual;
@@ -46,28 +46,28 @@ class ObtenerFichaLiquidacionIndividualUseCaseImplTest {
     private static final Integer MES = 11;
 
     @Mock
-    private PersonaCrossSlice personaCrossSlice;
+    private PersonaGateway personaGateway;
 
     @Mock
-    private ControlCrossSlice controlCrossSlice;
+    private ControlPeriodoGateway controlCrossSlice;
 
     @Mock
-    private LiquidacionCrossSlice liquidacionCrossSlice;
+    private LiquidacionGateway liquidacionCrossSlice;
 
     @Mock
-    private AntiguedadCrossSlice antiguedadCrossSlice;
+    private AntiguedadGateway antiguedadGateway;
 
     @Mock
-    private CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private CargoLiquidacionGateway cargoLiquidacionGateway;
 
     @Mock
-    private CargoClaseCrossSlice cargoClaseCrossSlice;
+    private CargoClaseGateway cargoClaseCrossSlice;
 
     @Mock
-    private NovedadCrossSlice novedadCrossSlice;
+    private NovedadGateway novedadCrossSlice;
 
     @Mock
-    private ItemCrossSlice itemCrossSlice;
+    private ItemGateway itemGateway;
 
     @Mock
     private LiquidacionIndividualReglas reglas;
@@ -77,7 +77,7 @@ class ObtenerFichaLiquidacionIndividualUseCaseImplTest {
 
     @Test
     void legajoInexistenteDevuelveVacio() {
-        when(personaCrossSlice.porLegajo(LEGAJO)).thenReturn(Optional.empty());
+        when(personaGateway.porLegajo(LEGAJO)).thenReturn(Optional.empty());
 
         assertThat(useCase.obtener(LEGAJO, ANHO, MES)).isEmpty();
 
@@ -87,20 +87,20 @@ class ObtenerFichaLiquidacionIndividualUseCaseImplTest {
 
     @Test
     void fichaSeparaCargosDocentesYNoDocentesYComponeBloques() {
-        when(personaCrossSlice.porLegajo(LEGAJO)).thenReturn(Optional.of(persona()));
+        when(personaGateway.porLegajo(LEGAJO)).thenReturn(Optional.of(persona()));
         when(controlCrossSlice.porPeriodo(ANHO, MES)).thenReturn(Optional.of(
                 new ControlView(88L, ANHO, MES, 1)));
         when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES)).thenReturn(Optional.empty());
-        when(antiguedadCrossSlice.porLegajo(LEGAJO, ANHO, MES))
+        when(antiguedadGateway.porLegajo(LEGAJO, ANHO, MES))
                 .thenReturn(new AntiguedadView(192, 0, 6, new BigDecimal("1.85"), BigDecimal.ONE));
-        when(cargoLiquidacionCrossSlice.porLegajo(LEGAJO, ANHO, MES))
+        when(cargoLiquidacionGateway.porLegajo(LEGAJO, ANHO, MES))
                 .thenReturn(List.of(cargo(true), cargo(false)));
         when(cargoClaseCrossSlice.porLegajo(LEGAJO, ANHO, MES))
                 .thenReturn(List.of(new CargoConClaseView(5L, ANHO, MES, "ANALISIS I - MATEMATICA", "FING",
                         "CENTRAL", 202608L, 202612L, 6, new BigDecimal("15000.00"))));
         when(novedadCrossSlice.porLegajo(LEGAJO, ANHO, MES))
                 .thenReturn(List.of(new NovedadView(77L, 16, "PRESENTISMO", BigDecimal.ZERO, "N", null, null)));
-        when(itemCrossSlice.porLegajo(LEGAJO, ANHO, MES))
+        when(itemGateway.porLegajo(LEGAJO, ANHO, MES))
                 .thenReturn(List.of(new ItemView(1L, 1, "BASICO", new BigDecimal("900000.00"))));
         when(reglas.acciones(Optional.empty(), true))
                 .thenReturn(new AccionesLiquidacionIndividual(true, true, false, true, false, null));

@@ -7,7 +7,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import um.haberes.core.model.AfipConceptoSueldoEntity;
 import um.haberes.core.model.AuditableEntity;
 
 @Entity
