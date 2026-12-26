@@ -2,7 +2,6 @@ package um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,18 +10,16 @@ import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion_pago.application.exception.AcreditacionPagoException;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion_pago.application.service.AcreditacionPagoService;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion_pago.domain.model.AcreditacionPago;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.exception.ArchivoAcreditacionException;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.AcreditacionPagoView;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacionJob;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.BancoArchivoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.OrdenPagoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ResumenArchivoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.in.GenerarOrdenPagoAcreditacionUseCase;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionPagoArchivoGateway;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.ArchivoAcreditacionJobRepository;
-import um.haberes.core.model.internal.OrdenPagoRequest;
-import um.haberes.core.service.facade.OrdenPagoService;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionBancariaGateway;
 
 /**
  * Genera la orden de pago a partir de los últimos archivos completos del período. Es un proceso
@@ -34,8 +31,8 @@ import um.haberes.core.service.facade.OrdenPagoService;
 public class OrdenPagoAcreditacionService implements GenerarOrdenPagoAcreditacionUseCase {
 
     private final ArchivoAcreditacionJobRepository repository;
-    private final AcreditacionPagoService acreditacionPagoService;
-    private final OrdenPagoService ordenPagoService;
+    private final AcreditacionPagoArchivoGateway acreditacionPagoGateway;
+    private final AcreditacionBancariaGateway acreditacionCrossSlice;
 
     @Value("${haberes.orden-pago.prefijo:15}")
     private Integer prefijoDefault;
@@ -45,7 +42,7 @@ public class OrdenPagoAcreditacionService implements GenerarOrdenPagoAcreditacio
         validar(anho, mes, fechaPago);
         ResumenArchivoAcreditacion santander = resumen(anho, mes, fechaPago, BancoArchivoAcreditacion.SANTANDER);
         ResumenArchivoAcreditacion otros = resumen(anho, mes, fechaPago, BancoArchivoAcreditacion.OTROS_BANCOS);
-        AcreditacionPago orden = buscarOrden(anho, mes, fechaPago);
+        AcreditacionPagoView orden = buscarOrden(anho, mes, fechaPago);
         return respuesta(anho, mes, fechaPago, santander, otros, orden);
     }
 
@@ -67,18 +64,15 @@ public class OrdenPagoAcreditacionService implements GenerarOrdenPagoAcreditacio
             throw new ArchivoAcreditacionException("Falta el archivo completo de Otros Bancos");
         }
 
-        OffsetDateTime fecha = fechaPago.atStartOfDay().atOffset(ZoneOffset.UTC);
-        OrdenPagoRequest request = new OrdenPagoRequest();
-        request.setAnho(anho);
-        request.setMes(mes);
-        request.setFechaPago(fecha);
-        request.setTotalSantander(santander.map(ArchivoAcreditacionJob::getTotal).orElse(null));
-        request.setTotalOtrosBancos(otros.map(ArchivoAcreditacionJob::getTotal).orElse(null));
-        request.setIndividual(false);
-        request.setPrefijo(prefijo(anho, mes, fecha));
-        ordenPagoService.generateOrdenPago(request);
+        OffsetDateTime fecha = fechaPago.atStartOfDay().atOffset(java.time.ZoneOffset.UTC);
+        acreditacionCrossSlice.generarOrdenPago(anho, mes, fecha,
+                santander.map(ArchivoAcreditacionJob::getTotal).orElse(null),
+                otros.map(ArchivoAcreditacionJob::getTotal).orElse(null), false,
+                prefijo(anho, mes, fecha));
 
-        AcreditacionPago orden = acreditacionPagoService.findByUnique(anho, mes, fecha);
+        AcreditacionPagoView orden = acreditacionPagoGateway.porUnique(anho, mes, fecha)
+                .orElseThrow(() -> new ArchivoAcreditacionException(
+                        "No se encontró la acreditación de pago generada para el período"));
         return respuesta(anho, mes, fechaPago,
                 resumenDe(santander, BancoArchivoAcreditacion.SANTANDER),
                 resumenDe(otros, BancoArchivoAcreditacion.OTROS_BANCOS), orden);
@@ -96,29 +90,23 @@ public class OrdenPagoAcreditacionService implements GenerarOrdenPagoAcreditacio
                 .orElseGet(() -> ResumenArchivoAcreditacion.sinArchivo(banco));
     }
 
-    private AcreditacionPago buscarOrden(Integer anho, Integer mes, LocalDate fechaPago) {
-        try {
-            return acreditacionPagoService.findByUnique(anho, mes,
-                    fechaPago.atStartOfDay().atOffset(ZoneOffset.UTC));
-        } catch (AcreditacionPagoException e) {
-            return null;
-        }
+    private AcreditacionPagoView buscarOrden(Integer anho, Integer mes, LocalDate fechaPago) {
+        return acreditacionPagoGateway.porUnique(anho, mes,
+                fechaPago.atStartOfDay().atOffset(java.time.ZoneOffset.UTC)).orElse(null);
     }
 
     private Integer prefijo(Integer anho, Integer mes, OffsetDateTime fecha) {
-        try {
-            Integer puntoVenta = acreditacionPagoService.findByUnique(anho, mes, fecha).getPuntoVentaPago();
-            if (puntoVenta != null) {
-                return puntoVenta;
-            }
-        } catch (AcreditacionPagoException e) {
-            log.debug("Sin acreditación de pago previa para {}/{}; se usa el prefijo {}", mes, anho, prefijoDefault);
+        Integer puntoVenta = acreditacionPagoGateway.porUnique(anho, mes, fecha)
+                .map(AcreditacionPagoView::getPuntoVentaPago).orElse(null);
+        if (puntoVenta != null) {
+            return puntoVenta;
         }
+        log.debug("Sin acreditación de pago previa para {}/{}; se usa el prefijo {}", mes, anho, prefijoDefault);
         return prefijoDefault;
     }
 
     private static OrdenPagoAcreditacion respuesta(Integer anho, Integer mes, LocalDate fechaPago,
-            ResumenArchivoAcreditacion santander, ResumenArchivoAcreditacion otros, AcreditacionPago orden) {
+            ResumenArchivoAcreditacion santander, ResumenArchivoAcreditacion otros, AcreditacionPagoView orden) {
         return new OrdenPagoAcreditacion(anho, mes, fechaPago, List.of(santander, otros), orden != null,
                 orden == null ? null : orden.getAcreditacionPagoId(),
                 orden == null ? null : orden.getPuntoVentaPago(),

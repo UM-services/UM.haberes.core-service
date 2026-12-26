@@ -3,8 +3,9 @@ package um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.ma
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistence.mapper.DependenciaMapper;
 import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
+import um.haberes.core.hexagonal.personas.persona.domain.model.PersonaSnapshot;
+import um.haberes.core.hexagonal.personas.persona.domain.ports.out.DependenciaPersonaGateway;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity.PersonaEntityBuilder;
 
@@ -12,7 +13,7 @@ import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.ent
 @RequiredArgsConstructor
 public class PersonaMapper {
 
-    private final DependenciaMapper dependenciaMapper;
+    private final DependenciaPersonaGateway dependenciaGateway;
 
     public PersonaEntity toEntity(Persona domain) {
         if (domain == null) {
@@ -81,7 +82,7 @@ public class PersonaMapper {
                 .estado(entity.getEstado())
                 .estadoAfip(entity.getEstadoAfip())
                 .dependenciaId(entity.getDependenciaId())
-                .dependencia(dependenciaMapper.toDomain(entity.getDependencia()))
+                .dependencia(dependenciaGateway.porId(entity.getDependenciaId()).orElse(null))
                 .salida(entity.getSalida())
                 .obraSocial(entity.getObraSocial())
                 .actividadAfip(entity.getActividadAfip())
@@ -113,5 +114,41 @@ public class PersonaMapper {
             builder.liquida(entity.getLiquida());
         }
         return builder.build();
+    }
+
+    public PersonaSnapshot toSnapshot(PersonaEntity entity) {
+        if (entity == null) {
+            return null;
+        }
+        return PersonaSnapshot.builder()
+                .legajoId(entity.getLegajoId())
+                .documento(entity.getDocumento())
+                .apellido(entity.getApellido())
+                .nombre(entity.getNombre())
+                .nacimiento(entity.getNacimiento())
+                .altaDocente(entity.getAltaDocente())
+                .ajusteDocente(entity.getAjusteDocente())
+                .altaAdministrativa(entity.getAltaAdministrativa())
+                .ajusteAdministrativo(entity.getAjusteAdministrativo())
+                .altaEtec(entity.getAltaEtec())
+                .estadoCivil(entity.getEstadoCivil())
+                .situacionId(entity.getSituacionId())
+                .reemplazoDesarraigo(entity.getReemplazoDesarraigo())
+                .mitadDesarraigo(entity.getMitadDesarraigo())
+                .cuil(entity.getCuil())
+                .posgrado(entity.getPosgrado())
+                .estado(entity.getEstado())
+                .liquida(entity.getLiquida())
+                .estadoAfip(entity.getEstadoAfip())
+                .dependenciaId(entity.getDependenciaId())
+                .salida(entity.getSalida())
+                .obraSocial(entity.getObraSocial())
+                .actividadAfip(entity.getActividadAfip())
+                .localidadAfip(entity.getLocalidadAfip())
+                .situacionAfip(entity.getSituacionAfip())
+                .modeloContratacionAfip(entity.getModeloContratacionAfip())
+                .created(entity.getCreated())
+                .updated(entity.getUpdated())
+                .build();
     }
 }

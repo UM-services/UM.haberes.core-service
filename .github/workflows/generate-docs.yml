@@ -83,7 +83,7 @@ jobs:
               <div id="milestones" class="section"></div>
               <div id="pull-requests" class="section"></div>
           
-              <script>mermaid.initialize({startOnLoad:true});</script>
+              <script>mermaid.initialize({startOnLoad:false});</script>
               <script>
                   document.getElementById('update-date').textContent = new Date().toLocaleString('es-AR');
               </script>
@@ -183,10 +183,19 @@ jobs:
                   section.appendChild(holder);
                   document.getElementById('diagrams-root').appendChild(section);
                   fetch(diagram.file)
-                      .then(response => response.text())
+                      .then(response => {
+                          if (!response.ok) {
+                              throw new Error(`No se pudo cargar ${diagram.file}: HTTP ${response.status}`);
+                          }
+                          return response.text();
+                      })
                       .then(text => {
                           holder.textContent = text;
-                          mermaid.init(undefined, holder);
+                          return mermaid.run({ nodes: [holder] });
+                      })
+                      .catch(error => {
+                          console.error(error);
+                          holder.textContent = `Error al cargar ${diagram.file}: ${error.message}`;
                       });
               });
 

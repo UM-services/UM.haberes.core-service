@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.LiquidacionLoteGateway;
 import um.haberes.core.hexagonal.liquidaciones.recibo.application.exception.ReciboException;
 import um.haberes.core.hexagonal.liquidaciones.recibo.application.service.ReciboService;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.Recibo;
@@ -22,7 +22,7 @@ public class ReciboLoteService {
 
     private final JpaReciboLoteJobRepository jobRepository;
     private final JpaReciboLoteItemRepository itemRepository;
-    private final LiquidacionService liquidacionService;
+    private final LiquidacionLoteGateway liquidacionGateway;
     private final ReciboService reciboService;
     private final ReciboLoteRunner runner;
 
@@ -33,8 +33,7 @@ public class ReciboLoteService {
         }
         String tipoNormalizado = tipo == null || tipo.isBlank() ? "MENSUAL" : tipo.trim().toUpperCase();
         List<Long> ids = (legajoIds == null || legajoIds.isEmpty())
-                ? liquidacionService.getLiquidacionesByPeriodo(anho, mes, 0).stream()
-                        .map(liquidacion -> liquidacion.getLegajoId()).distinct().toList()
+                ? liquidacionGateway.legajosLiquidados(anho, mes)
                 : legajoIds.stream().distinct().toList();
         if (ids.isEmpty()) {
             throw new ReciboException("No hay legajos liquidados para el período");

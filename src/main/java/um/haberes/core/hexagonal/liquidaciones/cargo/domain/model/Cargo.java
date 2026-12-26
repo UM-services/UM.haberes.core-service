@@ -8,9 +8,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 import um.haberes.core.util.Jsonifyable;
 
 @Getter
@@ -41,10 +38,10 @@ public class Cargo implements Jsonifyable {
     @Builder.Default
     private BigDecimal horasJornada = BigDecimal.ZERO;
 
-    private Persona persona;
+    private PersonaResumen persona;
 
-    private Dependencia dependencia;
+    private DependenciaResumen dependencia;
 
-    private Categoria categoria;
+    private CategoriaResumen categoria;
 
 }

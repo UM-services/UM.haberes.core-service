@@ -2,85 +2,48 @@ package um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
-
 import org.springframework.stereotype.Component;
-
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacionVersion;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionVersionRepository;
-import um.haberes.core.model.CargoLiquidacionVersionEntity;
-import um.haberes.core.repository.JpaCargoLiquidacionVersionRepository;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.persistence.entity.CargoLiquidacionVersionEntity;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.persistence.repository.JpaCargoLiquidacionVersionRepository;
 
 @Component
 @RequiredArgsConstructor
 public class JpaCargoLiquidacionVersionRepositoryAdapter implements CargoLiquidacionVersionRepository {
-
-    private final JpaCargoLiquidacionVersionRepository jpaCargoLiquidacionVersionRepository;
+    private final JpaCargoLiquidacionVersionRepository repository;
 
     @Override
     public CargoLiquidacionVersion save(CargoLiquidacionVersion cargoLiquidacionVersion) {
-        return toDomain(jpaCargoLiquidacionVersionRepository.save(toEntity(cargoLiquidacionVersion)));
+        return toDomain(repository.save(toEntity(cargoLiquidacionVersion)));
     }
 
     @Override
     public List<CargoLiquidacionVersion> saveAll(List<CargoLiquidacionVersion> cargoLiquidacionVersions) {
-        List<CargoLiquidacionVersionEntity> entities = cargoLiquidacionVersions.stream()
-                .map(this::toEntity)
-                .collect(Collectors.toList());
-        return jpaCargoLiquidacionVersionRepository.saveAll(entities).stream()
-                .map(this::toDomain)
-                .collect(Collectors.toList());
+        return repository.saveAll(cargoLiquidacionVersions.stream().map(this::toEntity).toList()).stream()
+                .map(this::toDomain).toList();
     }
 
     @Override
     public Optional<CargoLiquidacionVersion> findLastVersion(Long legajoId, Integer anho, Integer mes) {
-        return jpaCargoLiquidacionVersionRepository
-                .findTopByLegajoIdAndAnhoAndMesOrderByVersionDesc(legajoId, anho, mes)
-                .map(this::toDomain);
+        return repository.findTopByLegajoIdAndAnhoAndMesOrderByVersionDesc(legajoId, anho, mes).map(this::toDomain);
     }
 
-    private CargoLiquidacionVersionEntity toEntity(CargoLiquidacionVersion domain) {
-        if (domain == null) {
-            return null;
-        }
-        return new CargoLiquidacionVersionEntity(null,
-                domain.getLegajoId(),
-                domain.getAnho(),
-                domain.getMes(),
-                domain.getVersion(),
-                domain.getDependenciaId(),
-                domain.getFechaDesde(),
-                domain.getFechaHasta(),
-                domain.getCategoriaId(),
-                domain.getBasico(),
-                domain.getEstadoDocente(),
-                domain.getHorasJornada(),
-                domain.getJornada(),
-                domain.getPresentismo(),
-                domain.getSituacion());
+    private CargoLiquidacionVersionEntity toEntity(CargoLiquidacionVersion d) {
+        if (d == null) return null;
+        return new CargoLiquidacionVersionEntity(null, d.getLegajoId(), d.getAnho(), d.getMes(), d.getVersion(),
+                d.getDependenciaId(), d.getFechaDesde(), d.getFechaHasta(), d.getCategoriaId(), d.getBasico(),
+                d.getEstadoDocente(), d.getHorasJornada(), d.getJornada(), d.getPresentismo(), d.getSituacion());
     }
 
-    private CargoLiquidacionVersion toDomain(CargoLiquidacionVersionEntity entity) {
-        if (entity == null) {
-            return null;
-        }
-        return CargoLiquidacionVersion.builder()
-                .cargoLiquidacionVersionId(entity.getCargoLiquidacionVersionId())
-                .legajoId(entity.getLegajoId())
-                .anho(entity.getAnho())
-                .mes(entity.getMes())
-                .version(entity.getVersion())
-                .dependenciaId(entity.getDependenciaId())
-                .fechaDesde(entity.getFechaDesde())
-                .fechaHasta(entity.getFechaHasta())
-                .categoriaId(entity.getCategoriaId())
-                .basico(entity.getBasico())
-                .estadoDocente(entity.getEstadoDocente())
-                .horasJornada(entity.getHorasJornada())
-                .jornada(entity.getJornada())
-                .presentismo(entity.getPresentismo())
-                .situacion(entity.getSituacion())
-                .build();
+    private CargoLiquidacionVersion toDomain(CargoLiquidacionVersionEntity e) {
+        if (e == null) return null;
+        return CargoLiquidacionVersion.builder().cargoLiquidacionVersionId(e.getCargoLiquidacionVersionId())
+                .legajoId(e.getLegajoId()).anho(e.getAnho()).mes(e.getMes()).version(e.getVersion())
+                .dependenciaId(e.getDependenciaId()).fechaDesde(e.getFechaDesde()).fechaHasta(e.getFechaHasta())
+                .categoriaId(e.getCategoriaId()).basico(e.getBasico()).estadoDocente(e.getEstadoDocente())
+                .horasJornada(e.getHorasJornada()).jornada(e.getJornada()).presentismo(e.getPresentismo())
+                .situacion(e.getSituacion()).build();
     }
 }

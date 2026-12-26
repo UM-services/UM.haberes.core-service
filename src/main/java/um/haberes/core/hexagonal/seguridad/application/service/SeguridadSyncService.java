@@ -15,8 +15,8 @@ import um.haberes.core.hexagonal.seguridad.domain.model.SyncResultado;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.PermisoRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.RolPermisoRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.RolRepository;
-import um.haberes.core.hexagonal.seguridad.infrastructure.config.SeguridadProperties;
-import um.haberes.core.hexagonal.seguridad.infrastructure.manifest.SeguridadManifestLoader;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.SeguridadConfigPort;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.SeguridadManifestPort;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,11 +33,11 @@ import java.util.Set;
 @Slf4j
 public class SeguridadSyncService {
 
-    private final SeguridadManifestLoader loader;
+    private final SeguridadManifestPort loader;
     private final PermisoRepository permisoRepository;
     private final RolRepository rolRepository;
     private final RolPermisoRepository rolPermisoRepository;
-    private final SeguridadProperties properties;
+    private final SeguridadConfigPort properties;
     private final PermisoEfectivoService permisoEfectivoService;
 
     @Transactional

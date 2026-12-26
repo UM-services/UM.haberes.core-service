@@ -17,103 +17,80 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import tools.jackson.databind.ObjectMapper;
-
-import um.haberes.core.hexagonal.configuracion.empresa.application.service.EmpresaService;
-import um.haberes.core.hexagonal.configuracion.empresa.domain.model.Empresa;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.application.service.CargoLiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion;
-import um.haberes.core.hexagonal.liquidaciones.contribucion.application.service.ContribucionCalculoService;
-import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.ContribucionLegajo;
-import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.ContribucionLinea;
-import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.RubroContribucion;
-import um.haberes.core.hexagonal.liquidaciones.contribucion.domain.model.TipoContribucion;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.hexagonal.liquidaciones.item_detalle.application.service.ItemDetalleService;
-import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.ItemDetalle;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.CodigoGrupoView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ContribucionLegajoRecibo;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ContribucionLineaRecibo;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ControlPeriodoView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.EmpresaReciboView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ItemDetalleReciboView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.ItemReciboView;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.LiquidacionReciboView;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.model.Recibo;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.CargoLiquidacionReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ContribucionReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.EmpresaReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ItemDetalleReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ItemReciboGateway;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.LiquidacionReciboGateway;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ReciboEventoRepository;
 import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ReciboRepository;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.model.CodigoGrupoEntity;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.service.CodigoGrupoService;
-import um.haberes.core.service.ControlService;
+import um.haberes.core.hexagonal.liquidaciones.recibo.domain.ports.out.ReciboMaestrosGateway;
 
 @ExtendWith(MockitoExtension.class)
 class ReciboServiceTest {
 
     @Mock private ReciboRepository reciboRepository;
     @Mock private ReciboEventoRepository eventoRepository;
-    @Mock private EmpresaService empresaService;
-    @Mock private LiquidacionService liquidacionService;
-    @Mock private ControlService controlService;
-    @Mock private ItemService itemService;
-    @Mock private ItemDetalleService itemDetalleService;
-    @Mock private CodigoGrupoService codigoGrupoService;
-    @Mock private ContribucionCalculoService contribucionCalculoService;
-    @Mock private CargoLiquidacionService cargoLiquidacionService;
+    @Mock private EmpresaReciboGateway empresaGateway;
+    @Mock private LiquidacionReciboGateway liquidacionGateway;
+    @Mock private ReciboMaestrosGateway maestrosCrossSlice;
+    @Mock private ItemReciboGateway itemGateway;
+    @Mock private ItemDetalleReciboGateway itemDetalleGateway;
+    @Mock private ContribucionReciboGateway contribucionGateway;
+    @Mock private CargoLiquidacionReciboGateway cargoLiquidacionGateway;
 
     @InjectMocks private ReciboService service;
 
-    private final Item basico = item(1, "Básico", "1000");
-    private final Item jubilacion = item(61, "Jubilación", "110");
-    private final Item total = item(96, "Total remunerativo", "1000");
+    private final ItemReciboView basico = item(1, "Básico", "1000");
+    private final ItemReciboView jubilacion = item(61, "Jubilación", "110");
+    private final ItemReciboView total = item(96, "Total remunerativo", "1000");
 
-    private Item item(int codigo, String nombre, String importe) {
-        return Item.builder().legajoId(1L).anho(2026).mes(11).codigoId(codigo)
-                .codigoNombre(nombre).importe(new BigDecimal(importe)).build();
+    private ItemReciboView item(int codigo, String nombre, String importe) {
+        return new ItemReciboView(codigo, nombre, new BigDecimal(importe));
     }
 
-    private CodigoGrupoEntity grupo(int codigo, int remunerativo, int deduccion) {
-        CodigoGrupoEntity grupo = new CodigoGrupoEntity();
-        grupo.setCodigoId(codigo);
-        grupo.setRemunerativo((byte) remunerativo);
-        grupo.setNoRemunerativo((byte) 0);
-        grupo.setDeduccion((byte) deduccion);
-        grupo.setTotal((byte) 0);
-        return grupo;
+    private CodigoGrupoView grupo(int codigo, int remunerativo, int deduccion) {
+        return new CodigoGrupoView(codigo, (byte) remunerativo, (byte) 0, (byte) deduccion);
     }
 
     @BeforeEach
     void setUp() {
-        when(empresaService.findActual()).thenReturn(Optional.of(Empresa.builder()
-                .empresaId(1L).razonSocial("Universidad de Mendoza").cuit("30518594466")
-                .domicilio("Boulogne Sur Mer 683").localidad("Mendoza").build()));
-        when(liquidacionService.getLiquidacionesByPeriodoLegajo(2026, 11, 1L, 0))
-                .thenReturn(List.of(Liquidacion.builder().legajoId(1L).anho(2026).mes(11)
-                        .persona(Persona.builder().cuil("20123456789").documento(new BigDecimal("12345678"))
-                                .apellido("Pérez").nombre("Ana")
-                                .altaAdministrativa(OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC))
-                                .build()).build()));
-        ControlEntity control = new ControlEntity();
-        control.setFechaDesde(OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.UTC));
-        control.setFechaHasta(OffsetDateTime.of(2026, 11, 30, 0, 0, 0, 0, ZoneOffset.UTC));
-        control.setFechaPago(OffsetDateTime.of(2026, 11, 30, 0, 0, 0, 0, ZoneOffset.UTC));
-        control.setFechaDeposito(OffsetDateTime.of(2026, 11, 12, 0, 0, 0, 0, ZoneOffset.UTC));
-        when(controlService.findByPeriodo(2026, 11)).thenReturn(control);
-        when(itemService.getItemsByLegajo(1L, 2026, 11)).thenReturn(List.of(basico, jubilacion, total));
-        when(itemDetalleService.findAll(1L, 2026, 11)).thenReturn(List.of(
-                ItemDetalle.builder().legajoId(1L).anho(2026).mes(11).codigoId(1)
-                        .cantidad(BigDecimal.ONE).unidad("CARGO").baseCalculo(new BigDecimal("1000"))
-                        .origen("CARGO").build(),
-                ItemDetalle.builder().legajoId(1L).anho(2026).mes(11).codigoId(61)
-                        .cantidad(BigDecimal.ONE).unidad("%").baseCalculo(new BigDecimal("1000"))
-                        .porcentaje(new BigDecimal("11")).origen("APORTE").build()));
-        when(codigoGrupoService.findAll()).thenReturn(List.of(grupo(1, 1, 0), grupo(61, 0, 1)));
-        when(contribucionCalculoService.calcular(2026, 11, List.of(1L))).thenReturn(List.of(
-                new ContribucionLegajo(1L, "20123456789", "Pérez, Ana",
-                        new BigDecimal("1000"), new BigDecimal("1000"), new BigDecimal("1000"),
-                        new BigDecimal("1000"), List.of(new ContribucionLinea("JUBPAT",
-                                "Jubilación patronal", RubroContribucion.SEGURIDAD_SOCIAL,
-                                TipoContribucion.LEGAL, new BigDecimal("1000"),
-                                new BigDecimal("5.58"), BigDecimal.ZERO, new BigDecimal("55.80"))),
-                        new BigDecimal("55.80"))));
-        when(cargoLiquidacionService.findAllByLegajo(1L, 2026, 11)).thenReturn(List.of(
-                CargoLiquidacion.builder().categoriaNombre("Profesor Titular").build()));
+        when(empresaGateway.findActual()).thenReturn(Optional.of(
+                new EmpresaReciboView("Universidad de Mendoza", "30518594466",
+                        "Boulogne Sur Mer 683", "Mendoza")));
+        when(liquidacionGateway.porPeriodoLegajo(2026, 11, 1L, 0)).thenReturn(Optional.of(
+                new LiquidacionReciboView(true, "Pérez, Ana", "20123456789",
+                        new BigDecimal("12345678"),
+                        OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC), null)));
+        ControlPeriodoView control = new ControlPeriodoView(
+                OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.UTC),
+                OffsetDateTime.of(2026, 11, 30, 0, 0, 0, 0, ZoneOffset.UTC),
+                OffsetDateTime.of(2026, 11, 30, 0, 0, 0, 0, ZoneOffset.UTC),
+                OffsetDateTime.of(2026, 11, 12, 0, 0, 0, 0, ZoneOffset.UTC));
+        when(maestrosCrossSlice.controlPeriodo(2026, 11)).thenReturn(control);
+        when(itemGateway.porLegajo(1L, 2026, 11)).thenReturn(List.of(basico, jubilacion, total));
+        when(itemDetalleGateway.findAll(1L, 2026, 11)).thenReturn(List.of(
+                new ItemDetalleReciboView(1, BigDecimal.ONE, "CARGO", new BigDecimal("1000"), null),
+                new ItemDetalleReciboView(61, BigDecimal.ONE, "%", new BigDecimal("1000"),
+                        new BigDecimal("11"))));
+        when(maestrosCrossSlice.gruposCodigo()).thenReturn(List.of(grupo(1, 1, 0), grupo(61, 0, 1)));
+        when(contribucionGateway.calcularLegajo(2026, 11, 1L)).thenReturn(Optional.of(
+                new ContribucionLegajoRecibo(new BigDecimal("55.80"), List.of(
+                        new ContribucionLineaRecibo("JUBPAT", "Jubilación patronal",
+                                new BigDecimal("1000"), new BigDecimal("5.58"),
+                                new BigDecimal("55.80"), "SEGURIDAD_SOCIAL")))));
+        when(cargoLiquidacionGateway.primeraCategoriaNombre(1L, 2026, 11))
+                .thenReturn(Optional.of("Profesor Titular"));
         when(reciboRepository.countByPeriodoAndTipo(2026, 11, "MENSUAL")).thenReturn(0L);
         when(reciboRepository.save(any(Recibo.class))).thenAnswer(invocation -> {
             Recibo recibo = invocation.getArgument(0);

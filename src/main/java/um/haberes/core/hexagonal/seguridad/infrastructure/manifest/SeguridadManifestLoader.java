@@ -9,6 +9,7 @@ import org.yaml.snakeyaml.error.YAMLException;
 import um.haberes.core.hexagonal.seguridad.application.exception.ManifestException;
 import um.haberes.core.hexagonal.seguridad.domain.model.PermisoSemilla;
 import um.haberes.core.hexagonal.seguridad.domain.model.RolSemilla;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.SeguridadManifestPort;
 import um.haberes.core.hexagonal.seguridad.infrastructure.config.SeguridadProperties;
 
 import java.io.IOException;
@@ -21,7 +22,7 @@ import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
-public class SeguridadManifestLoader {
+public class SeguridadManifestLoader implements SeguridadManifestPort {
 
     private static final Pattern CLAVE = Pattern.compile("^[a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+$");
     private static final Pattern APLICACION = Pattern.compile("^[A-Z0-9_]+$");

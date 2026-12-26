@@ -10,20 +10,20 @@ import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.in.GetCargosNoDocentesHistoricosByLegajoUseCase;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionRepository;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CategoriaGeneracionGateway;
 
 @Component
 @RequiredArgsConstructor
 public class GetCargosNoDocentesHistoricosByLegajoUseCaseImpl implements GetCargosNoDocentesHistoricosByLegajoUseCase {
 
     private final CargoLiquidacionRepository cargoLiquidacionRepository;
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaGeneracionGateway categoriaGateway;
 
     @Override
     public List<CargoLiquidacion> getCargosNoDocentesHistoricosByLegajo(Long legajoId) {
-        List<Integer> categoriaIds = categoriaRepository.findAllByNoDocente((byte) 1).stream()
-                .map(Categoria::getCategoriaId)
+        List<Integer> categoriaIds = categoriaGateway.noDocentes().stream()
+                .map(CategoriaLiquidacion::getCategoriaId)
                 .collect(Collectors.toList());
         return cargoLiquidacionRepository.findAllByLegajoIdAndCategoriaIdInAndCategoriaBasicoGreaterThan(legajoId,
                 categoriaIds, BigDecimal.ZERO);

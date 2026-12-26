@@ -21,15 +21,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
-import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
-import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
 import um.haberes.core.hexagonal.personas.persona_facultad.application.exception.PersonaFacultadException;
 import um.haberes.core.hexagonal.personas.persona_facultad.application.service.PersonaFacultadService;
+import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.FacultadResumen;
 import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.PersonaFacultad;
+import um.haberes.core.hexagonal.personas.persona_facultad.domain.model.PersonaResumen;
 import um.haberes.core.hexagonal.personas.persona_facultad.infrastructure.web.mapper.PersonaFacultadDtoMapper;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,10 +42,7 @@ class PersonaFacultadControllerTest {
 
     @BeforeEach
     void setUp() {
-        FacultadDtoMapper facultadDtoMapper = new FacultadDtoMapper();
-        PersonaDtoMapper personaDtoMapper = new PersonaDtoMapper(
-                new DependenciaDtoMapper(facultadDtoMapper, new GeograficaDtoMapper()));
-        PersonaFacultadDtoMapper dtoMapper = new PersonaFacultadDtoMapper(personaDtoMapper, facultadDtoMapper);
+        PersonaFacultadDtoMapper dtoMapper = new PersonaFacultadDtoMapper();
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new PersonaFacultadController(service, dtoMapper))
                 .build();
@@ -60,13 +53,13 @@ class PersonaFacultadControllerTest {
                 .personaFacultadId(3L)
                 .legajoId(LEGAJO)
                 .facultadId(FACULTAD)
-                .persona(Persona.builder()
+                .persona(PersonaResumen.builder()
                         .legajoId(LEGAJO)
                         .documento(new BigDecimal("30111222"))
                         .apellido("PEREZ")
                         .nombre("ANA")
                         .build())
-                .facultad(Facultad.builder().facultadId(FACULTAD).nombre("INGENIERIA").build())
+                .facultad(FacultadResumen.builder().facultadId(FACULTAD).nombre("INGENIERIA").build())
                 .build();
     }
 

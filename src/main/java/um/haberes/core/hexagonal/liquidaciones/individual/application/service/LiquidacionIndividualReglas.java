@@ -1,53 +1,44 @@
 package um.haberes.core.hexagonal.liquidaciones.individual.application.service;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargos_clase.CargoClaseCrossSlice;
-import um.haberes.core.hexagonal.crossslice.control.ControlCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
-import um.haberes.core.hexagonal.crossslice.persona.PersonaCrossSlice;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.InelegibilidadIndividual;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.MotivoInelegibilidadIndividual;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ReglasIndividualGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AccionesLiquidacionIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResultadoProcesoIndividual;
-import um.haberes.core.hexagonal.liquidaciones.reglas.Inelegibilidad;
-import um.haberes.core.hexagonal.liquidaciones.reglas.MotivoInelegibilidad;
-import um.haberes.core.hexagonal.liquidaciones.reglas.ReglasElegibilidadLiquidacion;
 
 /**
  * Reglas de negocio de liquidación individual.
  *
- * <p>Delega la elegibilidad en {@link ReglasElegibilidadLiquidacion}, compartida con la
+ * <p>Delega la elegibilidad en {@link ReglasIndividualGateway}, compartida con la
  * liquidación general, y traduce los motivos neutrales al vocabulario del slice individual.
  * No modifica el motor: lo valida antes y lo relee después.</p>
  */
 @Component
 public class LiquidacionIndividualReglas {
 
-    public static final String MOTIVO_BLOQUEO = ReglasElegibilidadLiquidacion.MOTIVO_BLOQUEO;
+    public static final String MOTIVO_BLOQUEO =
+            "La liquidación del período está bloqueada. Active «Forzar» para modificarla.";
 
-    private final ReglasElegibilidadLiquidacion reglas;
+    private final ReglasIndividualGateway reglas;
 
-    private final NovedadCrossSlice novedadCrossSlice;
+    private final NovedadGateway novedadCrossSlice;
 
-    public LiquidacionIndividualReglas(LiquidacionCrossSlice liquidacionCrossSlice,
-                                       ControlCrossSlice controlCrossSlice,
-                                       PersonaCrossSlice personaCrossSlice,
-                                       CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice,
-                                       CargoClaseCrossSlice cargoClaseCrossSlice,
-                                       NovedadCrossSlice novedadCrossSlice) {
-        this.reglas = new ReglasElegibilidadLiquidacion(liquidacionCrossSlice, controlCrossSlice,
-                personaCrossSlice, cargoLiquidacionCrossSlice, cargoClaseCrossSlice, novedadCrossSlice);
+    public LiquidacionIndividualReglas(ReglasIndividualGateway reglas, NovedadGateway novedadCrossSlice) {
+        this.reglas = reglas;
         this.novedadCrossSlice = novedadCrossSlice;
     }
 
     public boolean estaBloqueada(Optional<LiquidacionView> liquidacion) {
-        return reglas.estaBloqueada(liquidacion);
+        return reglas.estaBloqueada(bloqueado(liquidacion));
     }
 
     public AccionesLiquidacionIndividual acciones(Optional<LiquidacionView> liquidacion, boolean hayControl) {
@@ -64,7 +55,7 @@ public class LiquidacionIndividualReglas {
     /** RN-01: la liquidación bloqueada sólo admite cambios con {@code forzar}. */
     public Optional<ResultadoProcesoIndividual> bloquearSiCorresponde(Optional<LiquidacionView> liquidacion,
                                                                       boolean forzar) {
-        return reglas.bloqueo(liquidacion, forzar).map(this::toResultado);
+        return reglas.bloqueo(bloqueado(liquidacion), forzar).map(this::toResultado);
     }
 
     /** RN-03: elegibilidad de la persona, con la misma decisión que el motor legado. */
@@ -74,8 +65,8 @@ public class LiquidacionIndividualReglas {
 
     /** RN-04: sólo se liquida si hay cargos activos, cargos con clase o novedades especiales. */
     public boolean periodoLiquidable(Long legajoId, Integer anho, Integer mes,
-                                     java.util.List<NovedadView> novedades) {
-        return reglas.periodoLiquidable(legajoId, anho, mes, novedades);
+                                     List<Integer> codigosNovedades) {
+        return reglas.periodoLiquidable(legajoId, anho, mes, codigosNovedades);
     }
 
     /** RN-02: sin control del período no se puede liquidar ni generar cargos. */
@@ -87,11 +78,15 @@ public class LiquidacionIndividualReglas {
         return novedadCrossSlice.porClaveSinDependencia(legajoId, anho, mes, codigoId);
     }
 
-    private ResultadoProcesoIndividual toResultado(Inelegibilidad inelegibilidad) {
+    private static Byte bloqueado(Optional<LiquidacionView> liquidacion) {
+        return liquidacion.map(LiquidacionView::bloqueado).orElse(null);
+    }
+
+    private ResultadoProcesoIndividual toResultado(InelegibilidadIndividual inelegibilidad) {
         return ResultadoProcesoIndividual.de(estado(inelegibilidad.motivo()), inelegibilidad.mensaje());
     }
 
-    private EstadoProcesoIndividual estado(MotivoInelegibilidad motivo) {
+    private EstadoProcesoIndividual estado(MotivoInelegibilidadIndividual motivo) {
         return switch (motivo) {
             case BLOQUEADA -> EstadoProcesoIndividual.BLOQUEADA;
             case PERSONA_INEXISTENTE -> EstadoProcesoIndividual.PERSONA_INEXISTENTE;

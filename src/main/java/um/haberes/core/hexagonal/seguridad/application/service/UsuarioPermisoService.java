@@ -8,7 +8,7 @@ import um.haberes.core.hexagonal.seguridad.application.exception.SeguridadNotFou
 import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioPermiso;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.PermisoRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioPermisoRepository;
-import um.haberes.core.repository.JpaUsuarioRepository;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioSeguridadRepository;
 
 import java.util.List;
 
@@ -18,12 +18,13 @@ public class UsuarioPermisoService {
 
     private final UsuarioPermisoRepository repository;
     private final PermisoRepository permisoRepository;
-    private final JpaUsuarioRepository usuarioRepository;
+    private final UsuarioSeguridadRepository usuarioRepository;
     private final PermisoEfectivoService permisoEfectivoService;
 
     public List<UsuarioPermiso> listarPorLegajo(Long legajoId) {
-        usuarioRepository.findByLegajoId(legajoId)
-                .orElseThrow(() -> new SeguridadNotFoundException("No existe el usuario " + legajoId));
+        if (usuarioRepository.findByLegajoId(legajoId).isEmpty()) {
+            throw new SeguridadNotFoundException("No existe el usuario " + legajoId);
+        }
         return repository.findAllByLegajoId(legajoId);
     }
 
@@ -33,8 +34,9 @@ public class UsuarioPermisoService {
      */
     @Transactional
     public UsuarioPermiso set(Long legajoId, Long permisoId, Byte otorgado) {
-        usuarioRepository.findByLegajoId(legajoId)
-                .orElseThrow(() -> new SeguridadNotFoundException("No existe el usuario " + legajoId));
+        if (usuarioRepository.findByLegajoId(legajoId).isEmpty()) {
+            throw new SeguridadNotFoundException("No existe el usuario " + legajoId);
+        }
         permisoRepository.findById(permisoId)
                 .orElseThrow(() -> new SeguridadNotFoundException("No existe el permiso " + permisoId));
         if (otorgado == null) {

@@ -36,6 +36,8 @@ public class FacultadMapper {
                 .backendPort(entity.getBackendPort())
                 .dbName(entity.getDbName())
                 .dsn(entity.getDsn())
+                .created(entity.getCreated())
+                .updated(entity.getUpdated())
                 .build();
     }
 }

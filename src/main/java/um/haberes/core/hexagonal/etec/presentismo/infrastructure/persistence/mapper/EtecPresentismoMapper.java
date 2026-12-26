@@ -2,11 +2,16 @@ package um.haberes.core.hexagonal.etec.presentismo.infrastructure.persistence.ma
 
 import org.springframework.stereotype.Component;
 
+import lombok.RequiredArgsConstructor;
+import um.haberes.core.hexagonal.etec.asignacion_cargo.domain.ports.in.GetEtecAsignacionCargoUseCase;
 import um.haberes.core.hexagonal.etec.presentismo.domain.model.EtecPresentismo;
 import um.haberes.core.hexagonal.etec.presentismo.infrastructure.persistence.entity.EtecPresentismoEntity;
 
 @Component
+@RequiredArgsConstructor
 public class EtecPresentismoMapper {
+
+    private final GetEtecAsignacionCargoUseCase getEtecAsignacionCargoUseCase;
 
     public EtecPresentismoEntity toEntity(EtecPresentismo domain) {
         if (domain == null) {
@@ -31,20 +36,16 @@ public class EtecPresentismoMapper {
                 .anho(entity.getAnho())
                 .mes(entity.getMes())
                 .motivo(entity.getMotivo());
-        if (entity.getAsignacion() != null) {
-            builder.legajoId(entity.getAsignacion().getLegajoId())
-                    .categoriaId(entity.getAsignacion().getCategoriaId())
-                    .dependenciaId(entity.getAsignacion().getDependenciaId());
-            if (entity.getAsignacion().getCategoria() != null) {
-                builder.categoriaNombre(entity.getAsignacion().getCategoria().getNombre());
-            }
-            if (entity.getAsignacion().getDependencia() != null) {
-                builder.dependenciaNombre(entity.getAsignacion().getDependencia().getNombre());
-            }
-            if (entity.getAsignacion().getPersona() != null) {
-                builder.personaApellido(entity.getAsignacion().getPersona().getApellido());
-                builder.personaNombre(entity.getAsignacion().getPersona().getNombre());
-            }
+        var asignacion = entity.getAsignacionCargoId() == null ? null
+                : getEtecAsignacionCargoUseCase.getById(entity.getAsignacionCargoId()).orElse(null);
+        if (asignacion != null) {
+            builder.legajoId(asignacion.getLegajoId())
+                    .categoriaId(asignacion.getCategoriaId())
+                    .dependenciaId(asignacion.getDependenciaId())
+                    .categoriaNombre(asignacion.getCategoriaNombre())
+                    .dependenciaNombre(asignacion.getDependenciaNombre())
+                    .personaApellido(asignacion.getPersonaApellido())
+                    .personaNombre(asignacion.getPersonaNombre());
         }
         return builder.build();
     }

@@ -10,16 +10,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import um.haberes.core.exception.UsuarioException;
-import um.haberes.core.hexagonal.personas.persona.application.exception.PersonaException;
-import um.haberes.core.hexagonal.personas.persona.application.service.PersonaService;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 import um.haberes.core.hexagonal.seguridad.infrastructure.security.TokenService;
 import um.haberes.core.hexagonal.seguridad.infrastructure.web.dto.AuthRequest;
 import um.haberes.core.hexagonal.seguridad.infrastructure.web.dto.AuthResponse;
 import um.haberes.core.hexagonal.seguridad.infrastructure.web.dto.PreLoginResponse;
-import um.haberes.core.model.UsuarioEntity;
-import um.haberes.core.service.UsuarioService;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.PersonaAuthGateway;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioAuthGateway;
+import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioAuthView;
 
 @RestController
 @RequestMapping("/api/haberes/core/auth")
@@ -28,8 +25,8 @@ public class AuthController {
 
     private static final long BUILD_DEFAULT = 1L;
 
-    private final UsuarioService usuarioService;
-    private final PersonaService personaService;
+    private final UsuarioAuthGateway usuarioAuthCrossSlice;
+    private final PersonaAuthGateway personaAuthGateway;
     private final TokenService tokenService;
 
     /**
@@ -39,25 +36,16 @@ public class AuthController {
      */
     @GetMapping("/legajo/{legajoId}")
     public ResponseEntity<PreLoginResponse> datosLegajo(@PathVariable Long legajoId) {
-        Persona persona;
-        try {
-            persona = personaService.findByLegajoId(legajoId);
-        } catch (PersonaException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Legajo NO encontrado");
-        }
-        UsuarioEntity usuario;
-        try {
-            usuario = usuarioService.findByLegajoId(legajoId);
-        } catch (UsuarioException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario NO encontrado");
-        }
-        String apellidoNombre = (persona.getApellido() + ", " + persona.getNombre()).trim();
-        boolean primerIngreso = usuario.getPassword() == null || usuario.getPassword().isBlank();
+        var persona = personaAuthGateway.porLegajo(legajoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Legajo NO encontrado"));
+        UsuarioAuthView usuario = usuarioAuthCrossSlice.porLegajoId(legajoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario NO encontrado"));
+        String apellidoNombre = (persona.apellido() + ", " + persona.nombre()).trim();
         return ResponseEntity.ok(PreLoginResponse.builder()
                 .legajoId(legajoId)
                 .apellidoNombre(apellidoNombre)
-                .habilitado(usuario.getUsuarioId() != null)
-                .primerIngreso(primerIngreso)
+                .habilitado(usuario.usuarioId() != null)
+                .primerIngreso(usuario.primerIngreso())
                 .build());
     }
 
@@ -72,31 +60,24 @@ public class AuthController {
                 || request.getPassword() == null || request.getPassword().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "legajoId y password son obligatorios");
         }
-        UsuarioEntity probe = UsuarioEntity.builder()
-                .legajoId(request.getLegajoId())
-                .password(request.getPassword())
-                .build();
-        if (!Boolean.TRUE.equals(usuarioService.isUserValid(probe))) {
+        if (!usuarioAuthCrossSlice.passwordValida(request.getLegajoId(), request.getPassword())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario NO Autenticado");
         }
 
-        UsuarioEntity usuario = usuarioService.findByLegajoId(request.getLegajoId());
-        if (usuario.getUsuarioId() == null) {
+        UsuarioAuthView usuario = usuarioAuthCrossSlice.porLegajoId(request.getLegajoId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario NO Autenticado"));
+        if (usuario.usuarioId() == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario NO HABILITADO");
         }
-        if (request.getBuild() != null) {
-            usuarioService.updateLastLog(usuario.getLegajoId(), request.getBuild());
-        } else {
-            usuarioService.updateLastLog(usuario.getLegajoId(), BUILD_DEFAULT);
-        }
+        usuarioAuthCrossSlice.actualizarUltimoAcceso(usuario.legajoId(),
+                request.getBuild() == null ? BUILD_DEFAULT : request.getBuild());
 
-        TokenService.Token token = tokenService.emitir(usuario.getLegajoId());
-        boolean administrador = usuario.getAdministrador() != null && usuario.getAdministrador() == 1;
+        TokenService.Token token = tokenService.emitir(usuario.legajoId());
         return ResponseEntity.ok(AuthResponse.builder()
                 .token(token.token())
                 .expiresAt(token.expira())
-                .legajoId(usuario.getLegajoId())
-                .administrador(administrador)
+                .legajoId(usuario.legajoId())
+                .administrador(usuario.administrador())
                 .build());
     }
 }

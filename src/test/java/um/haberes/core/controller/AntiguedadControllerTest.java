@@ -14,11 +14,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import um.haberes.core.exception.AntiguedadException;
-import um.haberes.core.exception.view.AntiguedadPeriodoException;
-import um.haberes.core.model.AntiguedadEntity;
-import um.haberes.core.model.view.AntiguedadPeriodo;
-import um.haberes.core.service.AntiguedadService;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.application.exception.AntiguedadException;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.application.exception.AntiguedadPeriodoException;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.application.service.AntiguedadService;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.domain.model.Antiguedad;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.domain.model.AntiguedadPeriodo;
+import um.haberes.core.hexagonal.liquidaciones.antiguedad.infrastructure.web.controller.AntiguedadController;
 
 import java.util.List;
 
@@ -48,8 +49,8 @@ class AntiguedadControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
-    private AntiguedadEntity sampleAntiguedad() {
-        AntiguedadEntity antiguedad = new AntiguedadEntity();
+    private Antiguedad sampleAntiguedad() {
+        Antiguedad antiguedad = new Antiguedad();
         antiguedad.setAntiguedadId(1L);
         antiguedad.setLegajoId(100L);
         antiguedad.setAnho(2024);
@@ -61,7 +62,7 @@ class AntiguedadControllerTest {
     }
 
     private String antiguedadBodyJson() throws Exception {
-        return JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(new AntiguedadEntity());
+        return JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(new Antiguedad());
     }
 
     private static final String ANTIGUEDAD_JSON = """
@@ -158,7 +159,7 @@ class AntiguedadControllerTest {
 
     @Test
     void add_returnsOkWithAntiguedadBody() throws Exception {
-        when(service.add(any(AntiguedadEntity.class))).thenReturn(sampleAntiguedad());
+        when(service.add(any(Antiguedad.class))).thenReturn(sampleAntiguedad());
 
         mockMvc.perform(post("/api/haberes/core/antiguedad/")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,7 +171,7 @@ class AntiguedadControllerTest {
 
     @Test
     void update_returnsOkWithAntiguedadBody() throws Exception {
-        when(service.update(any(AntiguedadEntity.class), anyLong())).thenReturn(sampleAntiguedad());
+        when(service.update(any(Antiguedad.class), anyLong())).thenReturn(sampleAntiguedad());
 
         mockMvc.perform(put("/api/haberes/core/antiguedad/{antiguedadId}", 1)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -186,7 +187,7 @@ class AntiguedadControllerTest {
 
         mockMvc.perform(put("/api/haberes/core/antiguedad/")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(new AntiguedadEntity()))))
+                        .content(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build().writeValueAsString(List.of(new Antiguedad()))))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("[" + ANTIGUEDAD_JSON + "]", JsonCompareMode.STRICT));

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
+import um.haberes.core.hexagonal.personas.persona.domain.model.PersonaSnapshot;
 import um.haberes.core.hexagonal.personas.persona.domain.ports.out.PersonaRepository;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.mapper.PersonaMapper;
@@ -61,6 +62,18 @@ public class JpaPersonaRepositoryAdapter implements PersonaRepository {
     }
 
     @Override
+    public Optional<PersonaSnapshot> findSnapshotByLegajoId(Long legajoId) {
+        return jpaPersonaRepository.findByLegajoId(legajoId).map(personaMapper::toSnapshot);
+    }
+
+    @Override
+    public List<PersonaSnapshot> findSnapshotsByLegajoIds(List<Long> legajoIds) {
+        return jpaPersonaRepository.findAllByLegajoIdIn(legajoIds, Sort.unsorted()).stream()
+                .map(personaMapper::toSnapshot)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public Optional<Persona> findByDocumento(BigDecimal documento) {
         return jpaPersonaRepository.findTopByDocumentoOrderByLegajoIdDesc(documento).map(personaMapper::toDomain);
     }
@@ -74,7 +87,7 @@ public class JpaPersonaRepositoryAdapter implements PersonaRepository {
 
     @Override
     public List<Persona> findAllOrderByDependencia() {
-        Sort sort = Sort.by("dependencia.dependenciaId")
+        Sort sort = Sort.by("dependenciaId")
                 .and(Sort.by("apellido").and(Sort.by("nombre").and(Sort.by("legajoId"))));
         return jpaPersonaRepository.findAll(sort).stream()
                 .map(personaMapper::toDomain)

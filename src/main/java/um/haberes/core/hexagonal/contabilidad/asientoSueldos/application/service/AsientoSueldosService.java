@@ -1,8 +1,8 @@
 package um.haberes.core.hexagonal.contabilidad.asientoSueldos.application.service;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -33,31 +33,20 @@ import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.in.Lim
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.in.ProponerAsientoSueldosUseCase;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.AsientoSueldosEscrituraPort;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.service.PropuestaAsientoSueldosBuilder;
-import um.haberes.core.hexagonal.contabilidad.legajo_contabilidad.application.service.LegajoContabilidadService;
-import um.haberes.core.hexagonal.contabilidad.legajo_contabilidad.domain.model.LegajoContabilidad;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.exception.AcreditacionException;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.service.AcreditacionService;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.domain.model.Acreditacion;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.model.SeguridadSocialEntity;
-import um.haberes.core.model.extern.CuentaDto;
-import um.haberes.core.model.extern.EjercicioDto;
-import um.haberes.core.model.view.ImputadoAporte;
-import um.haberes.core.model.view.ImputadoSueldo;
-import um.haberes.core.model.view.ImputadoTotal;
-import um.haberes.core.model.view.TotalMensual;
-import um.haberes.core.model.view.TotalSalida;
-import um.haberes.core.service.SeguridadSocialService;
-import um.haberes.core.service.extern.CuentaService;
-import um.haberes.core.service.extern.EjercicioService;
-import um.haberes.core.service.facade.ContableService;
-import um.haberes.core.service.view.ImputadoAporteService;
-import um.haberes.core.service.view.ImputadoSueldoService;
-import um.haberes.core.service.view.ImputadoTotalService;
-import um.haberes.core.service.view.TotalMensualService;
-import um.haberes.core.service.view.TotalSalidaService;
-import um.haberes.core.util.Periodo;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.AsientoSueldosDatosGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.ContableLegacyGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.AcreditacionAsientoGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.ItemAsientoGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.LegajoContabilidadAsientoGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.AcreditacionAsiento;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.LegajoContabilidadAsiento;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.EjercicioView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.ImputadoAporteView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.ImputadoSueldoView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.ImputadoTotalView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.SeguridadSocialView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.TotalMensualView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.TotalSalidaView;
 
 /**
  * Imputación masiva de haberes: propuesta, escritura, limpieza y estado del período.
@@ -74,63 +63,52 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
 
     private static final String VINCULO = "Asiento de Sueldos";
 
-    private final AcreditacionService acreditacionService;
-    private final TotalSalidaService totalSalidaService;
-    private final TotalMensualService totalMensualService;
-    private final ImputadoSueldoService imputadoSueldoService;
-    private final ImputadoAporteService imputadoAporteService;
-    private final ImputadoTotalService imputadoTotalService;
-    private final SeguridadSocialService seguridadSocialService;
-    private final EjercicioService ejercicioService;
-    private final LegajoContabilidadService legajoContabilidadService;
-    private final ItemService itemService;
-    private final CuentaService cuentaService;
+    private final AcreditacionAsientoGateway acreditacionGateway;
+    private final LegajoContabilidadAsientoGateway legajoContabilidadGateway;
+    private final ItemAsientoGateway itemGateway;
     private final AsientoSueldosEscrituraPort escritura;
-    /**
-     * Servicio heredado de haberes: la generación por legajo y la limpieza del período ya están
-     * implementadas y auditadas. No se duplican en el slice.
-     */
-    private final ContableService contableService;
+    private final AsientoSueldosDatosGateway datosCrossSlice;
+    private final ContableLegacyGateway contableCrossSlice;
 
     @Override
     public AsientoSueldosPropuesta proponer(Integer anho, Integer mes, BigDecimal sueldosAjustado,
             List<AsientoSueldosLinea> lineasManuales) {
         validarPeriodo(anho, mes);
-        Acreditacion acreditacion = acreditacion(anho, mes);
-        TotalSalida salida = totalSalida(anho, mes);
+        AcreditacionAsiento acreditacion = acreditacion(anho, mes);
+        TotalSalidaView salida = totalSalida(anho, mes);
 
         List<AdvertenciaAsientoSueldos> extras = new ArrayList<>();
         Map<Integer, BigDecimal> totalesPorCodigo = new HashMap<>();
-        for (TotalMensual total : totalMensualService.findAllByPeriodo(anho, mes)) {
-            if (total.getCodigoId() != null) {
-                totalesPorCodigo.merge(total.getCodigoId(), nvl(total.getTotal()), BigDecimal::add);
+        for (TotalMensualView total : datosCrossSlice.totalesMensuales(anho, mes)) {
+            if (total.codigoId() != null) {
+                totalesPorCodigo.merge(total.codigoId(), nvl(total.total()), BigDecimal::add);
             }
         }
 
-        SeguridadSocialEntity seguridadSocial = seguridadSocialService.findByUniqueOpcional(anho, mes)
+        SeguridadSocialView seguridadSocial = datosCrossSlice.seguridadSocial(anho, mes)
                 .orElse(null);
         if (seguridadSocial == null) {
             extras.add(AdvertenciaAsientoSueldos.de("SIN_SEGURIDAD_SOCIAL",
                     "El período no tiene totales del Formulario 931; aportes y leyes sociales van en cero"));
         }
-        BigDecimal totalAportes = totalAportes(seguridadSocial);
-        BigDecimal totalLeyesSociales = totalLeyesSociales(seguridadSocial);
+        BigDecimal totalAportes = seguridadSocial == null ? BigDecimal.ZERO : nvl(seguridadSocial.totalAportes());
+        BigDecimal totalLeyesSociales = seguridadSocial == null ? BigDecimal.ZERO : nvl(seguridadSocial.totalLeyesSociales());
 
         BigDecimal sueldosOriginal = BigDecimal.ZERO;
         try {
-            ImputadoTotal imputadoTotal = imputadoTotalService.findByPeriodo(anho, mes);
-            sueldosOriginal = nvl(imputadoTotal.getTotal());
+            ImputadoTotalView imputadoTotal = datosCrossSlice.imputadoTotal(anho, mes);
+            sueldosOriginal = nvl(imputadoTotal.total());
         } catch (RuntimeException e) {
             extras.add(AdvertenciaAsientoSueldos.de("SIN_IMPUTADO_TOTAL",
                     "El período no tiene total imputado; no se puede ajustar el asiento"));
         }
 
-        List<ContextoPropuestaSueldos.SueldoImputado> sueldos = imputadoSueldoService
-                .findAllByPeriodo(anho, mes).stream()
+        List<ContextoPropuestaSueldos.SueldoImputado> sueldos = datosCrossSlice
+                .imputadosSueldo(anho, mes).stream()
                 .map(this::sueldo)
                 .toList();
-        List<ContextoPropuestaSueldos.AporteImputado> aportes = imputadoAporteService
-                .findAllByPeriodo(anho, mes).stream()
+        List<ContextoPropuestaSueldos.AporteImputado> aportes = datosCrossSlice
+                .imputadosAporte(anho, mes).stream()
                 .map(this::aporte)
                 .toList();
 
@@ -138,7 +116,7 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
         List<AsientoSueldosLinea> existentes = lineasExistentes(fecha, acreditacion.getOrdenContable());
 
         ContextoPropuestaSueldos contexto = new ContextoPropuestaSueldos(anho, mes, sueldosOriginal,
-                sueldosAjustado, nvl(salida.getTotalNeto()), totalAportes, totalLeyesSociales, sueldos,
+                sueldosAjustado, nvl(salida.totalNeto()), totalAportes, totalLeyesSociales, sueldos,
                 aportes, totalesPorCodigo, existentes, lineasManuales, cuentas());
 
         AsientoSueldosPropuesta propuesta = PropuestaAsientoSueldosBuilder.construir(contexto);
@@ -158,7 +136,7 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
         if (datos.lineas() == null || datos.lineas().isEmpty()) {
             throw new AsientoSueldosException(Codigo.DATOS_INVALIDOS, "El asiento no tiene líneas");
         }
-        Acreditacion acreditacion = acreditacion(datos.anho(), datos.mes());
+        AcreditacionAsiento acreditacion = acreditacion(datos.anho(), datos.mes());
         OffsetDateTime fecha = fechaContable(datos.anho(), datos.mes());
         String vinculo = vinculo(datos.anho(), datos.mes());
         String concepto = datos.concepto() == null || datos.concepto().isBlank()
@@ -172,7 +150,7 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
             throw new AsientoSueldosException(Codigo.ESCRITURA_FALLIDA, mensaje(e), e);
         }
 
-        Acreditacion actualizada = Acreditacion.builder()
+        AcreditacionAsiento actualizada = AcreditacionAsiento.builder()
                 .acreditacionId(acreditacion.getAcreditacionId())
                 .anho(acreditacion.getAnho())
                 .mes(acreditacion.getMes())
@@ -191,7 +169,7 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
                         : datos.contribucionesPatronales())
                 .build();
         try {
-            acreditacionService.update(actualizada, acreditacion.getAcreditacionId());
+            acreditacionGateway.actualizar(actualizada);
         } catch (RuntimeException e) {
             log.error("No se pudo actualizar la acreditación {}; se revierte el asiento {}", datos.anho() + "/"
                     + datos.mes(), persistido.orden(), e);
@@ -215,7 +193,7 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
     @Override
     public void borrarAsiento(Integer anho, Integer mes) {
         validarPeriodo(anho, mes);
-        Acreditacion acreditacion = acreditacion(anho, mes);
+        AcreditacionAsiento acreditacion = acreditacion(anho, mes);
         if (acreditacion.getOrdenContable() == null || acreditacion.getOrdenContable() <= 0) {
             throw new AsientoSueldosException(Codigo.ASIENTO_INEXISTENTE,
                     "El período no tiene un asiento de sueldos para borrar");
@@ -230,10 +208,10 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
     @Override
     public int borrarImputaciones(Integer anho, Integer mes) {
         validarPeriodo(anho, mes);
-        List<LegajoContabilidad> diferencias = legajoContabilidadService.findAllDiferenciaByPeriodo(anho, mes);
-        contableService.deleteAllByPeriodo(anho, mes);
-        for (LegajoContabilidad diferencia : diferencias) {
-            legajoContabilidadService.delete(diferencia.getLegajoContabilidadId());
+        List<LegajoContabilidadAsiento> diferencias = legajoContabilidadGateway.diferenciasPorPeriodo(anho, mes);
+        contableCrossSlice.eliminarImputacionesPorPeriodo(anho, mes);
+        for (LegajoContabilidadAsiento diferencia : diferencias) {
+            legajoContabilidadGateway.eliminar(diferencia.getLegajoContabilidadId());
         }
         return diferencias.size();
     }
@@ -241,19 +219,19 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
     @Override
     public AsientoSueldosPeriodo getPeriodo(Integer anho, Integer mes) {
         validarPeriodo(anho, mes);
-        Acreditacion acreditacion = acreditacionOpcional(anho, mes);
-        TotalSalida salida = totalSalidaOpcional(anho, mes);
-        ImputadoTotal imputadoTotal = imputadoTotalOpcional(anho, mes);
-        SeguridadSocialEntity seguridadSocial = seguridadSocialService.findByUniqueOpcional(anho, mes)
+        AcreditacionAsiento acreditacion = acreditacionOpcional(anho, mes);
+        TotalSalidaView salida = totalSalidaOpcional(anho, mes);
+        ImputadoTotalView imputadoTotal = imputadoTotalOpcional(anho, mes);
+        SeguridadSocialView seguridadSocial = datosCrossSlice.seguridadSocial(anho, mes)
                 .orElse(null);
 
         TotalesSueldos totales = new TotalesSueldos(
-                salida == null ? BigDecimal.ZERO : nvl(salida.getTotalRemunerativo()),
-                salida == null ? BigDecimal.ZERO : nvl(salida.getTotalNoRemunerativo()),
-                salida == null ? BigDecimal.ZERO : nvl(salida.getTotalNeto()),
-                imputadoTotal == null ? BigDecimal.ZERO : nvl(imputadoTotal.getTotal()),
-                totalAportes(seguridadSocial),
-                totalLeyesSociales(seguridadSocial));
+                salida == null ? BigDecimal.ZERO : nvl(salida.totalRemunerativo()),
+                salida == null ? BigDecimal.ZERO : nvl(salida.totalNoRemunerativo()),
+                salida == null ? BigDecimal.ZERO : nvl(salida.totalNeto()),
+                imputadoTotal == null ? BigDecimal.ZERO : nvl(imputadoTotal.total()),
+                seguridadSocial == null ? BigDecimal.ZERO : nvl(seguridadSocial.totalAportes()),
+                seguridadSocial == null ? BigDecimal.ZERO : nvl(seguridadSocial.totalLeyesSociales()));
 
         return new AsientoSueldosPeriodo(anho, mes,
                 acreditacion == null ? null : acreditacion(acreditacion),
@@ -263,14 +241,14 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
                 diferencias(anho, mes));
     }
 
-    private AcreditacionPeriodo acreditacion(Acreditacion acreditacion) {
+    private AcreditacionPeriodo acreditacion(AcreditacionAsiento acreditacion) {
         return new AcreditacionPeriodo(acreditacion.getAcreditacionId(),
                 acreditacion.getFechaContable() == null ? null : acreditacion.getFechaContable().toLocalDate(),
                 acreditacion.getOrdenContable(), nvl(acreditacion.getSueldosOriginal()),
                 nvl(acreditacion.getSueldosAjustados()), nvl(acreditacion.getContribucionesPatronales()));
     }
 
-    private AsientoActual asientoActual(Integer anho, Integer mes, Acreditacion acreditacion) {
+    private AsientoActual asientoActual(Integer anho, Integer mes, AcreditacionAsiento acreditacion) {
         if (acreditacion == null || acreditacion.getOrdenContable() == null
                 || acreditacion.getOrdenContable() <= 0) {
             return null;
@@ -290,7 +268,7 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
     private List<DiferenciaPeriodo> diferencias(Integer anho, Integer mes) {
         List<DiferenciaPeriodo> resultado = new ArrayList<>();
         BigDecimal acumulado = BigDecimal.ZERO;
-        for (LegajoContabilidad legajo : legajoContabilidadService.findAllDiferenciaByPeriodo(anho, mes)) {
+        for (LegajoContabilidadAsiento legajo : legajoContabilidadGateway.diferenciasPorPeriodo(anho, mes)) {
             // Paridad (D3.c): el legacy pisa el código 96 con el 97 y termina usando sólo el 96.
             BigDecimal item96 = importeItem(legajo.getLegajoId(), anho, mes, 96);
             BigDecimal diferencia = item96
@@ -304,9 +282,7 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
 
     private BigDecimal importeItem(Long legajoId, Integer anho, Integer mes, Integer codigoId) {
         try {
-            return itemService.getItemsByLegajoAndCodigos(legajoId, anho, mes, List.of(codigoId)).stream()
-                    .findFirst()
-                    .map(Item::getImporte)
+            return itemGateway.importePorLegajoYCodigos(legajoId, anho, mes, List.of(codigoId))
                     .orElse(BigDecimal.ZERO);
         } catch (RuntimeException e) {
             return BigDecimal.ZERO;
@@ -315,13 +291,13 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
 
     private EjercicioPeriodo ejercicio(Integer anho, Integer mes) {
         try {
-            EjercicioDto ejercicio = ejercicioService.findByPeriodo(anho, mes);
+            EjercicioView ejercicio = datosCrossSlice.ejercicio(anho, mes);
             if (ejercicio == null) {
                 return null;
             }
             return new EjercicioPeriodo(
-                    ejercicio.getFechaInicio() == null ? null : ejercicio.getFechaInicio().toLocalDate(),
-                    ejercicio.getFechaFinal() == null ? null : ejercicio.getFechaFinal().toLocalDate());
+                    ejercicio.fechaInicio() == null ? null : ejercicio.fechaInicio().toLocalDate(),
+                    ejercicio.fechaFinal() == null ? null : ejercicio.fechaFinal().toLocalDate());
         } catch (RuntimeException e) {
             log.debug("No hay ejercicio para {}/{}", anho, mes);
             return null;
@@ -341,91 +317,62 @@ public class AsientoSueldosService implements ProponerAsientoSueldosUseCase,
 
     private Map<BigDecimal, String> cuentas() {
         try {
-            Map<BigDecimal, String> cuentas = new HashMap<>();
-            for (CuentaDto cuenta : cuentaService.findAll()) {
-                if (cuenta.getNumeroCuenta() != null) {
-                    cuentas.put(cuenta.getNumeroCuenta(), cuenta.getNombre());
-                }
-            }
-            return cuentas;
+            return datosCrossSlice.cuentas();
         } catch (RuntimeException e) {
             log.warn("No se pudo leer el plan de cuentas: {}", e.getMessage());
             return Map.of();
         }
     }
 
-    private Acreditacion acreditacion(Integer anho, Integer mes) {
-        try {
-            return acreditacionService.findByPeriodo(anho, mes);
-        } catch (AcreditacionException e) {
-            throw new AsientoSueldosException(Codigo.SIN_ACREDITACION,
-                    "El período " + String.format("%02d", mes) + "/" + anho
-                            + " no tiene acreditación configurada");
-        }
+    private AcreditacionAsiento acreditacion(Integer anho, Integer mes) {
+        return acreditacionGateway.porPeriodo(anho, mes)
+                .orElseThrow(() -> new AsientoSueldosException(Codigo.SIN_ACREDITACION,
+                        "El período " + String.format("%02d", mes) + "/" + anho
+                                + " no tiene acreditación configurada"));
     }
 
-    private Acreditacion acreditacionOpcional(Integer anho, Integer mes) {
-        try {
-            return acreditacionService.findByPeriodo(anho, mes);
-        } catch (AcreditacionException e) {
-            return null;
-        }
+    private AcreditacionAsiento acreditacionOpcional(Integer anho, Integer mes) {
+        return acreditacionGateway.porPeriodo(anho, mes).orElse(null);
     }
 
-    private TotalSalida totalSalida(Integer anho, Integer mes) {
+    private TotalSalidaView totalSalida(Integer anho, Integer mes) {
         try {
-            return totalSalidaService.findByPeriodo(anho, mes);
+            return datosCrossSlice.totalSalida(anho, mes);
         } catch (RuntimeException e) {
             throw new AsientoSueldosException(Codigo.SIN_TOTALES,
                     "El período " + String.format("%02d", mes) + "/" + anho + " no tiene totales de salida");
         }
     }
 
-    private TotalSalida totalSalidaOpcional(Integer anho, Integer mes) {
+    private TotalSalidaView totalSalidaOpcional(Integer anho, Integer mes) {
         try {
-            return totalSalidaService.findByPeriodo(anho, mes);
+            return datosCrossSlice.totalSalida(anho, mes);
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    private ImputadoTotal imputadoTotalOpcional(Integer anho, Integer mes) {
+    private ImputadoTotalView imputadoTotalOpcional(Integer anho, Integer mes) {
         try {
-            return imputadoTotalService.findByPeriodo(anho, mes);
+            return datosCrossSlice.imputadoTotal(anho, mes);
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    private ContextoPropuestaSueldos.SueldoImputado sueldo(ImputadoSueldo sueldo) {
-        return new ContextoPropuestaSueldos.SueldoImputado(sueldo.getCuentaSueldos(),
-                nvl(sueldo.getTotalImputado()));
+    private ContextoPropuestaSueldos.SueldoImputado sueldo(ImputadoSueldoView sueldo) {
+        return new ContextoPropuestaSueldos.SueldoImputado(sueldo.cuentaSueldos(),
+                nvl(sueldo.totalImputado()));
     }
 
-    private ContextoPropuestaSueldos.AporteImputado aporte(ImputadoAporte aporte) {
-        return new ContextoPropuestaSueldos.AporteImputado(aporte.getCuentaAportes(),
-                nvl(aporte.getPorcentajeImputado()));
-    }
-
-    private static BigDecimal totalAportes(SeguridadSocialEntity seguridadSocial) {
-        if (seguridadSocial == null) {
-            return BigDecimal.ZERO;
-        }
-        return nvl(seguridadSocial.getCc351()).add(nvl(seguridadSocial.getCc352()))
-                .add(nvl(seguridadSocial.getCc312())).add(nvl(seguridadSocial.getCc028()));
-    }
-
-    private static BigDecimal totalLeyesSociales(SeguridadSocialEntity seguridadSocial) {
-        if (seguridadSocial == null) {
-            return BigDecimal.ZERO;
-        }
-        return nvl(seguridadSocial.getCc028()).add(nvl(seguridadSocial.getCc301()))
-                .add(nvl(seguridadSocial.getCc302())).add(nvl(seguridadSocial.getCc312()))
-                .add(nvl(seguridadSocial.getCc351())).add(nvl(seguridadSocial.getCc352()));
+    private ContextoPropuestaSueldos.AporteImputado aporte(ImputadoAporteView aporte) {
+        return new ContextoPropuestaSueldos.AporteImputado(aporte.cuentaAportes(),
+                nvl(aporte.porcentajeImputado()));
     }
 
     private static OffsetDateTime fechaContable(Integer anho, Integer mes) {
-        return Periodo.lastDay(anho, mes);
+        return OffsetDateTime.of(anho, mes, 1, 0, 0, 0, 0, ZoneOffset.UTC)
+                .plusMonths(1).minusDays(1);
     }
 
     private static String vinculo(Integer anho, Integer mes) {

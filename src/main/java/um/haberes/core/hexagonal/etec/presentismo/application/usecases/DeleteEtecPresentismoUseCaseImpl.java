@@ -26,4 +26,10 @@ public class DeleteEtecPresentismoUseCaseImpl implements DeleteEtecPresentismoUs
         validator.validarPeriodoAbierto(actual.getAnho(), actual.getMes());
         repository.deleteById(presentismoId);
     }
+
+    @Transactional
+    @Override
+    public void deleteAllByAsignacionCargoId(Long asignacionCargoId) {
+        repository.deleteAllByAsignacionCargoId(asignacionCargoId);
+    }
 }

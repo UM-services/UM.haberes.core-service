@@ -5,8 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import um.haberes.core.hexagonal.cursos.curso.domain.model.Curso;
-import um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo;
 import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecException;
 
 /**
@@ -29,15 +27,14 @@ public final class AgrupadorHorasEtec {
      * imputan a ese legajo (generación de un legajo puntual); si es nulo se usa el legajo de cada
      * curso (generación del período completo).
      */
-    public static Map<Long, Map<Integer, BigDecimal>> porLegajoYSede(List<CursoCargo> cursos,
+    public static Map<Long, Map<Integer, BigDecimal>> porLegajoYSede(List<CursoHorasEtec> cursos,
                                                                     Long legajoId) {
         Map<Long, Map<Integer, BigDecimal>> horas = new TreeMap<>();
         if (cursos == null) {
             return horas;
         }
-        for (CursoCargo cursoCargo : cursos) {
-            Curso curso = cursoCargo.getCurso();
-            if (curso == null || !FACULTAD_ETEC.equals(curso.getFacultadId())) {
+        for (CursoHorasEtec cursoCargo : cursos) {
+            if (!FACULTAD_ETEC.equals(cursoCargo.getFacultadId())) {
                 continue;
             }
             Long legajo = legajoId == null ? cursoCargo.getLegajoId() : legajoId;
@@ -45,14 +42,14 @@ public final class AgrupadorHorasEtec {
                 throw new EscalaHoraEtecException(
                         "Un curso ETEC del período no tiene legajo asignado");
             }
-            if (curso.getGeograficaId() == null) {
-                throw new EscalaHoraEtecException("El curso " + curso.getCursoId()
+            if (cursoCargo.getGeograficaId() == null) {
+                throw new EscalaHoraEtecException("El curso " + cursoCargo.getCursoId()
                         + " de la ETEC no tiene geográfica");
             }
             BigDecimal cantidad = cursoCargo.getHorasSemanales() == null ? BigDecimal.ZERO
                     : cursoCargo.getHorasSemanales();
             horas.computeIfAbsent(legajo, clave -> new TreeMap<>())
-                    .merge(curso.getGeograficaId(), cantidad, BigDecimal::add);
+                    .merge(cursoCargo.getGeograficaId(), cantidad, BigDecimal::add);
         }
         return horas;
     }
@@ -61,7 +58,7 @@ public final class AgrupadorHorasEtec {
      * Horas del legajo en una sede. Con {@code geograficaId} nulo devuelve la suma de todas las
      * sedes del legajo.
      */
-    public static BigDecimal horasEnSede(List<CursoCargo> cursos, Long legajoId,
+    public static BigDecimal horasEnSede(List<CursoHorasEtec> cursos, Long legajoId,
                                          Integer geograficaId) {
         Map<Integer, BigDecimal> sedes = porLegajoYSede(cursos, legajoId)
                 .getOrDefault(legajoId, Map.of());

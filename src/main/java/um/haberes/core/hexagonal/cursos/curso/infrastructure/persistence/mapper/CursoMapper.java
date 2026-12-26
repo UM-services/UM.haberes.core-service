@@ -5,15 +5,15 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.cursos.curso.domain.model.Curso;
 import um.haberes.core.hexagonal.cursos.curso.infrastructure.persistence.entity.CursoEntity;
-import um.haberes.core.hexagonal.facultad.infrastructure.persistence.mapper.FacultadMapper;
-import um.haberes.core.hexagonal.geografica.infrastructure.persistence.mapper.GeograficaMapper;
+import um.haberes.core.hexagonal.cursos.curso.domain.ports.out.FacultadCursoGateway;
+import um.haberes.core.hexagonal.cursos.curso.domain.ports.out.GeograficaCursoGateway;
 
 @Component
 @RequiredArgsConstructor
 public class CursoMapper {
 
-    private final FacultadMapper facultadMapper;
-    private final GeograficaMapper geograficaMapper;
+    private final FacultadCursoGateway facultadGateway;
+    private final GeograficaCursoGateway geograficaGateway;
 
     public CursoEntity toEntity(Curso domain) {
         if (domain == null) {
@@ -51,8 +51,8 @@ public class CursoMapper {
                 .facultadId(entity.getFacultadId())
                 .geograficaId(entity.getGeograficaId())
                 .nivelId(entity.getNivelId())
-                .facultad(facultadMapper.toDomainModel(entity.getFacultad()))
-                .geografica(geograficaMapper.toDomainModel(entity.getGeografica()));
+                .facultad(facultadGateway.porId(entity.getFacultadId()).orElse(null))
+                .geografica(geograficaGateway.porId(entity.getGeograficaId()).orElse(null));
         if (entity.getNombre() != null) {
             builder.nombre(entity.getNombre());
         }

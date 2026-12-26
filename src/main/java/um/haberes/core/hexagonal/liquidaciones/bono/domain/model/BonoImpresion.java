@@ -1,5 +1,6 @@
 package um.haberes.core.hexagonal.liquidaciones.bono.domain.model;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 import lombok.AllArgsConstructor;
@@ -29,4 +30,6 @@ public class BonoImpresion {
 
     @Builder.Default
     private String ipAddress = "";
+    private LocalDateTime created;
+    private LocalDateTime updated;
 }

@@ -11,11 +11,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.CargoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ProcesoLiquidacionGateway;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResumenGeneracionCargos;
@@ -39,13 +39,13 @@ class GenerarCargosIndividualUseCaseImplTest {
     private static final Integer MES = 11;
 
     @Mock
-    private LiquidacionCrossSlice liquidacionCrossSlice;
+    private LiquidacionGateway liquidacionCrossSlice;
 
     @Mock
-    private CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private CargoLiquidacionGateway cargoLiquidacionGateway;
 
     @Mock
-    private ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private ProcesoLiquidacionGateway procesoLiquidacionGateway;
 
     @Mock
     private LiquidacionIndividualReglas reglas;
@@ -63,7 +63,7 @@ class GenerarCargosIndividualUseCaseImplTest {
 
         assertThat(resumen.resultado()).isEqualTo(EstadoProcesoIndividual.BLOQUEADA);
         assertThat(resumen.docentes()).isZero();
-        verify(procesoLiquidacionCrossSlice, never()).generarCargos(anyLong(), anyInt(), anyInt());
+        verify(procesoLiquidacionGateway, never()).generarCargos(anyLong(), anyInt(), anyInt());
     }
 
     @Test
@@ -74,14 +74,14 @@ class GenerarCargosIndividualUseCaseImplTest {
         ResumenGeneracionCargos resumen = useCase.generar(LEGAJO, ANHO, MES);
 
         assertThat(resumen.resultado()).isEqualTo(EstadoProcesoIndividual.SIN_CONTROL);
-        verify(procesoLiquidacionCrossSlice, never()).generarCargos(anyLong(), anyInt(), anyInt());
+        verify(procesoLiquidacionGateway, never()).generarCargos(anyLong(), anyInt(), anyInt());
     }
 
     @Test
     void generacionDevuelveConteosPorTipo() {
         when(reglas.bloquearSiCorresponde(any(), anyBoolean())).thenReturn(Optional.empty());
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
-        when(cargoLiquidacionCrossSlice.porLegajo(LEGAJO, ANHO, MES))
+        when(cargoLiquidacionGateway.porLegajo(LEGAJO, ANHO, MES))
                 .thenReturn(List.of(cargo(true), cargo(true), cargo(false)));
 
         ResumenGeneracionCargos resumen = useCase.generar(LEGAJO, ANHO, MES);
@@ -89,7 +89,7 @@ class GenerarCargosIndividualUseCaseImplTest {
         assertThat(resumen.resultado()).isEqualTo(EstadoProcesoIndividual.GENERADOS);
         assertThat(resumen.docentes()).isEqualTo(2);
         assertThat(resumen.noDocentes()).isEqualTo(1);
-        verify(procesoLiquidacionCrossSlice).generarCargos(LEGAJO, ANHO, MES);
+        verify(procesoLiquidacionGateway).generarCargos(LEGAJO, ANHO, MES);
     }
 
     private CargoLiquidacionView cargo(boolean docente) {

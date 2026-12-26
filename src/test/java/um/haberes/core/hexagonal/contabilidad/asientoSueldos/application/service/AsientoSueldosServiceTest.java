@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -25,34 +25,25 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.application.exception.AsientoSueldosException;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.AcreditacionAsiento;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.AsientoPersistido;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.AsientoSueldosLinea;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.AsientoSueldosPeriodo;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.AsientoSueldosPropuesta;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.DatosAsientoSueldos;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.LegajoContabilidadAsiento;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.AcreditacionAsientoGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.AsientoSueldosDatosGateway;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.AsientoSueldosEscrituraPort;
-import um.haberes.core.hexagonal.contabilidad.legajo_contabilidad.application.service.LegajoContabilidadService;
-import um.haberes.core.hexagonal.contabilidad.legajo_contabilidad.domain.model.LegajoContabilidad;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.exception.AcreditacionException;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.service.AcreditacionService;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.domain.model.Acreditacion;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.model.SeguridadSocialEntity;
-import um.haberes.core.model.extern.CuentaDto;
-import um.haberes.core.model.view.ImputadoAporte;
-import um.haberes.core.model.view.ImputadoSueldo;
-import um.haberes.core.model.view.ImputadoTotal;
-import um.haberes.core.model.view.TotalMensual;
-import um.haberes.core.model.view.TotalSalida;
-import um.haberes.core.service.SeguridadSocialService;
-import um.haberes.core.service.extern.CuentaService;
-import um.haberes.core.service.extern.EjercicioService;
-import um.haberes.core.service.facade.ContableService;
-import um.haberes.core.service.view.ImputadoAporteService;
-import um.haberes.core.service.view.ImputadoSueldoService;
-import um.haberes.core.service.view.ImputadoTotalService;
-import um.haberes.core.service.view.TotalMensualService;
-import um.haberes.core.service.view.TotalSalidaService;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.ContableLegacyGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.ItemAsientoGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.LegajoContabilidadAsientoGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.ImputadoAporteView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.ImputadoSueldoView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.ImputadoTotalView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.SeguridadSocialView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.TotalMensualView;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.TotalSalidaView;
 
 @ExtendWith(MockitoExtension.class)
 class AsientoSueldosServiceTest {
@@ -62,25 +53,18 @@ class AsientoSueldosServiceTest {
     private static final BigDecimal CUENTA_SUELDOS = new BigDecimal("100.1");
     private static final BigDecimal CUENTA_APORTES = new BigDecimal("200.1");
 
-    @Mock AcreditacionService acreditacionService;
-    @Mock TotalSalidaService totalSalidaService;
-    @Mock TotalMensualService totalMensualService;
-    @Mock ImputadoSueldoService imputadoSueldoService;
-    @Mock ImputadoAporteService imputadoAporteService;
-    @Mock ImputadoTotalService imputadoTotalService;
-    @Mock SeguridadSocialService seguridadSocialService;
-    @Mock EjercicioService ejercicioService;
-    @Mock LegajoContabilidadService legajoContabilidadService;
-    @Mock ItemService itemService;
-    @Mock CuentaService cuentaService;
+    @Mock AcreditacionAsientoGateway acreditacionGateway;
+    @Mock LegajoContabilidadAsientoGateway legajoContabilidadGateway;
+    @Mock ItemAsientoGateway itemGateway;
     @Mock AsientoSueldosEscrituraPort escritura;
-    @Mock ContableService contableService;
+    @Mock AsientoSueldosDatosGateway datosCrossSlice;
+    @Mock ContableLegacyGateway contableCrossSlice;
 
     @InjectMocks
     AsientoSueldosService service;
 
-    private Acreditacion acreditacion() {
-        return Acreditacion.builder().acreditacionId(1L).anho(ANHO).mes(MES).acreditado((byte) 0)
+    private AcreditacionAsiento acreditacion() {
+        return AcreditacionAsiento.builder().acreditacionId(1L).anho(ANHO).mes(MES).acreditado((byte) 0)
                 .fechaContable(OffsetDateTime.of(2026, 11, 30, 0, 0, 0, 0, ZoneOffset.UTC))
                 .ordenContable(140).sueldosOriginal(new BigDecimal("1000"))
                 .sueldosAjustados(new BigDecimal("1000"))
@@ -98,35 +82,29 @@ class AsientoSueldosServiceTest {
     }
 
     private void insumosDelPeriodo() {
-        lenient().when(totalMensualService.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
-                new TotalMensual("u", ANHO, MES, 84, new BigDecimal("50"))));
-        lenient().when(seguridadSocialService.findByUniqueOpcional(ANHO, MES)).thenReturn(Optional.of(
-                new SeguridadSocialEntity(1L, ANHO, MES, new BigDecimal("10"), new BigDecimal("20"),
-                        new BigDecimal("30"), new BigDecimal("40"), new BigDecimal("50"),
-                        new BigDecimal("60"))));
-        lenient().when(imputadoTotalService.findByPeriodo(ANHO, MES)).thenReturn(
-                new ImputadoTotal("u", ANHO, MES, new BigDecimal("1000")));
-        lenient().when(imputadoSueldoService.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
-                new ImputadoSueldo("u", ANHO, MES, CUENTA_SUELDOS, new BigDecimal("1000"))));
-        lenient().when(imputadoAporteService.findAllByPeriodo(ANHO, MES)).thenReturn(List.of(
-                new ImputadoAporte("u", ANHO, MES, CUENTA_APORTES, BigDecimal.ONE,
-                        new BigDecimal("150"))));
-        lenient().when(cuentaService.findAll()).thenReturn(List.of(
-                new CuentaDto(CUENTA_SUELDOS, "Sueldos", (byte) 0, 5, null, null, null, null, null, null,
-                        (byte) 1, 1L),
-                new CuentaDto(CUENTA_APORTES, "Aportes", (byte) 0, 5, null, null, null, null, null, null,
-                        (byte) 1, 2L),
-                new CuentaDto(new BigDecimal("20101010002"), "Sueldos a pagar", (byte) 0, 5, null, null,
-                        null, null, null, null, (byte) 1, 3L)));
-        lenient().when(itemService.getItemsByLegajoAndCodigos(any(), any(), any(), any())).thenReturn(List.of());
+        lenient().when(datosCrossSlice.totalesMensuales(ANHO, MES)).thenReturn(List.of(
+                new TotalMensualView(84, new BigDecimal("50"))));
+        lenient().when(datosCrossSlice.seguridadSocial(ANHO, MES)).thenReturn(Optional.of(
+                new SeguridadSocialView(new BigDecimal("150"), new BigDecimal("210"))));
+        lenient().when(datosCrossSlice.imputadoTotal(ANHO, MES)).thenReturn(
+                new ImputadoTotalView(new BigDecimal("1000")));
+        lenient().when(datosCrossSlice.imputadosSueldo(ANHO, MES)).thenReturn(List.of(
+                new ImputadoSueldoView(CUENTA_SUELDOS, new BigDecimal("1000"))));
+        lenient().when(datosCrossSlice.imputadosAporte(ANHO, MES)).thenReturn(List.of(
+                new ImputadoAporteView(CUENTA_APORTES, BigDecimal.ONE)));
+        lenient().when(datosCrossSlice.cuentas()).thenReturn(Map.of(
+                CUENTA_SUELDOS, "Sueldos",
+                CUENTA_APORTES, "Aportes",
+                new BigDecimal("20101010002"), "Sueldos a pagar"));
+        lenient().when(itemGateway.importePorLegajoYCodigos(any(), any(), any(), any()))
+                .thenReturn(Optional.empty());
     }
 
     @Test
     void proponeConLosInsumosDelPeriodo() {
-        when(acreditacionService.findByPeriodo(ANHO, MES)).thenReturn(acreditacion());
-        when(totalSalidaService.findByPeriodo(ANHO, MES)).thenReturn(
-                new TotalSalida("u", ANHO, MES, new BigDecimal("800"), new BigDecimal("100"),
-                        BigDecimal.ZERO, new BigDecimal("700")));
+        when(acreditacionGateway.porPeriodo(ANHO, MES)).thenReturn(Optional.of(acreditacion()));
+        when(datosCrossSlice.totalSalida(ANHO, MES)).thenReturn(
+                new TotalSalidaView(new BigDecimal("800"), new BigDecimal("100"), new BigDecimal("700")));
         insumosDelPeriodo();
         when(escritura.consultar(any(), eq(140))).thenReturn(new AsientoPersistido(
                 LocalDate.of(2026, 11, 30), 140, "Asiento de Sueldos 11/2026", List.of(),
@@ -150,8 +128,7 @@ class AsientoSueldosServiceTest {
 
     @Test
     void sinAcreditacionLanzaConflicto() {
-        when(acreditacionService.findByPeriodo(ANHO, MES))
-                .thenThrow(new AcreditacionException(ANHO, MES));
+        when(acreditacionGateway.porPeriodo(ANHO, MES)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.proponer(ANHO, MES, null, List.of()))
                 .isInstanceOfSatisfying(AsientoSueldosException.class,
@@ -161,11 +138,10 @@ class AsientoSueldosServiceTest {
 
     @Test
     void generaYActualizaLaAcreditacion() {
-        when(acreditacionService.findByPeriodo(ANHO, MES)).thenReturn(acreditacion());
+        when(acreditacionGateway.porPeriodo(ANHO, MES)).thenReturn(Optional.of(acreditacion()));
         when(escritura.registrar(any(), eq(140), any(), any(), any())).thenReturn(new AsientoPersistido(
                 LocalDate.of(2026, 11, 30), 140, "Asiento de Sueldos 11/2026", lineas(),
                 new BigDecimal("1000"), new BigDecimal("1000"), true));
-        when(acreditacionService.update(any(), eq(1L))).thenReturn(acreditacion());
 
         var resultado = service.generar(new DatosAsientoSueldos(ANHO, MES, 140, "Sueldos 11/2026",
                 new BigDecimal("1000"), new BigDecimal("1100"), new BigDecimal("150"), lineas()));
@@ -174,8 +150,8 @@ class AsientoSueldosServiceTest {
         assertThat(resultado.vinculo()).isEqualTo("Asiento de Sueldos 11/2026");
         assertThat(resultado.cuadra()).isTrue();
 
-        ArgumentCaptor<Acreditacion> captor = ArgumentCaptor.forClass(Acreditacion.class);
-        verify(acreditacionService).update(captor.capture(), eq(1L));
+        ArgumentCaptor<AcreditacionAsiento> captor = ArgumentCaptor.forClass(AcreditacionAsiento.class);
+        verify(acreditacionGateway).actualizar(captor.capture());
         assertThat(captor.getValue().getOrdenContable()).isEqualTo(140);
         assertThat(captor.getValue().getSueldosAjustados()).isEqualByComparingTo("1100");
         assertThat(captor.getValue().getContribucionesPatronales()).isEqualByComparingTo("150");
@@ -184,11 +160,11 @@ class AsientoSueldosServiceTest {
 
     @Test
     void compensaElAsientoSiFallaLaAcreditacion() {
-        when(acreditacionService.findByPeriodo(ANHO, MES)).thenReturn(acreditacion());
+        when(acreditacionGateway.porPeriodo(ANHO, MES)).thenReturn(Optional.of(acreditacion()));
         when(escritura.registrar(any(), eq(140), any(), any(), any())).thenReturn(new AsientoPersistido(
                 LocalDate.of(2026, 11, 30), 140, "Asiento de Sueldos 11/2026", lineas(),
                 new BigDecimal("1000"), new BigDecimal("1000"), true));
-        when(acreditacionService.update(any(), eq(1L))).thenThrow(new RuntimeException("sin conexión"));
+        doThrow(new RuntimeException("sin conexión")).when(acreditacionGateway).actualizar(any());
 
         assertThatThrownBy(() -> service.generar(new DatosAsientoSueldos(ANHO, MES, 140,
                 "Sueldos 11/2026", BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, lineas())))
@@ -201,31 +177,30 @@ class AsientoSueldosServiceTest {
 
     @Test
     void borrarImputacionesEliminaDiferenciasYLegajos() {
-        when(legajoContabilidadService.findAllDiferenciaByPeriodo(ANHO, MES)).thenReturn(List.of(
-                LegajoContabilidad.builder().legajoContabilidadId(1L).legajoId(10L).anho(ANHO).mes(MES)
+        when(legajoContabilidadGateway.diferenciasPorPeriodo(ANHO, MES)).thenReturn(List.of(
+                LegajoContabilidadAsiento.builder().legajoContabilidadId(1L).legajoId(10L).anho(ANHO).mes(MES)
                         .diferencia((byte) 1).build()));
 
         int eliminadas = service.borrarImputaciones(ANHO, MES);
 
         assertThat(eliminadas).isEqualTo(1);
-        verify(contableService).deleteAllByPeriodo(ANHO, MES);
-        verify(legajoContabilidadService).delete(1L);
+        verify(contableCrossSlice).eliminarImputacionesPorPeriodo(ANHO, MES);
+        verify(legajoContabilidadGateway).eliminar(1L);
     }
 
     @Test
     void devuelveElEstadoDelPeriodo() {
-        when(acreditacionService.findByPeriodo(ANHO, MES)).thenReturn(acreditacion());
-        when(totalSalidaService.findByPeriodo(ANHO, MES)).thenReturn(
-                new TotalSalida("u", ANHO, MES, new BigDecimal("800"), new BigDecimal("100"),
-                        BigDecimal.ZERO, new BigDecimal("700")));
-        when(imputadoTotalService.findByPeriodo(ANHO, MES)).thenReturn(
-                new ImputadoTotal("u", ANHO, MES, new BigDecimal("1000")));
+        when(acreditacionGateway.porPeriodo(ANHO, MES)).thenReturn(Optional.of(acreditacion()));
+        when(datosCrossSlice.totalSalida(ANHO, MES)).thenReturn(
+                new TotalSalidaView(new BigDecimal("800"), new BigDecimal("100"), new BigDecimal("700")));
+        when(datosCrossSlice.imputadoTotal(ANHO, MES)).thenReturn(
+                new ImputadoTotalView(new BigDecimal("1000")));
         insumosDelPeriodo();
         when(escritura.consultar(any(), eq(140))).thenReturn(new AsientoPersistido(
                 LocalDate.of(2026, 11, 30), 140, "Asiento de Sueldos 11/2026", lineas(),
                 new BigDecimal("1000"), new BigDecimal("1000"), true));
-        when(legajoContabilidadService.findAllDiferenciaByPeriodo(ANHO, MES)).thenReturn(List.of(
-                LegajoContabilidad.builder().legajoContabilidadId(1L).legajoId(10L).anho(ANHO).mes(MES)
+        when(legajoContabilidadGateway.diferenciasPorPeriodo(ANHO, MES)).thenReturn(List.of(
+                LegajoContabilidadAsiento.builder().legajoContabilidadId(1L).legajoId(10L).anho(ANHO).mes(MES)
                         .diferencia((byte) 1).remunerativo(new BigDecimal("10"))
                         .noRemunerativo(new BigDecimal("5")).build()));
 

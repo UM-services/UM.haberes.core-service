@@ -12,8 +12,8 @@ import um.haberes.core.audit.AuditBulkService;
 import um.haberes.core.audit.BulkContext;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.in.DeleteCargosNotInByPeriodoUseCase;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionRepository;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CategoriaGeneracionGateway;
 
 @Component
 @RequiredArgsConstructor
@@ -21,7 +21,7 @@ public class DeleteCargosNotInByPeriodoUseCaseImpl implements DeleteCargosNotInB
 
     private final CargoLiquidacionRepository cargoLiquidacionRepository;
 
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaGeneracionGateway categoriaGateway;
 
     private final AuditBulkService auditBulk;
 
@@ -30,10 +30,10 @@ public class DeleteCargosNotInByPeriodoUseCaseImpl implements DeleteCargosNotInB
     public void deleteCargosNotInByPeriodo(List<Long> legajoIds, Integer anho, Integer mes) {
         // Los cargos ETEC no se depuran con la planilla de cargos: dependen de la asignación
         // vigente en etec_asignacion_cargo, no de que el legajo tenga liquidación en el período.
-        List<Integer> categoriasEtec = categoriaRepository.findAllByPeriodo(anho, mes).stream()
+        List<Integer> categoriasEtec = categoriaGateway.porPeriodo(anho, mes).stream()
                 .filter(categoria -> categoria.getPuntos() != null
                         && categoria.getPuntos().compareTo(BigDecimal.ZERO) > 0)
-                .map(Categoria::getCategoriaId)
+                .map(CategoriaLiquidacion::getCategoriaId)
                 .filter(categoriaId -> categoriaId != null)
                 .toList();
         try (AuditBulkScope ignored = auditBulk.begin(

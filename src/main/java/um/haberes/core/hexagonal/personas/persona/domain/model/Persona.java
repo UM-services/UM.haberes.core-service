@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.text.MessageFormat;
 import java.time.OffsetDateTime;
 
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -72,7 +70,7 @@ public class Persona {
 
     private Integer dependenciaId;
 
-    private Dependencia dependencia;
+    private DependenciaPersona dependencia;
 
     private String salida;
 

@@ -33,6 +33,14 @@ public class JpaLegajoCategoriaImputacionRepositoryAdapter implements LegajoCate
     }
 
     @Override
+    public List<LegajoCategoriaImputacion> findByLegajos(List<Long> legajoIds, Integer anho, Integer mes) {
+        if (legajoIds == null || legajoIds.isEmpty()) return List.of();
+        return jpaLegajoCategoriaImputacionRepository.findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes).stream()
+                .map(legajoCategoriaImputacionMapper::toDomain)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public void deleteAllByLegajo(Long legajoId, Integer anho, Integer mes) {
         jpaLegajoCategoriaImputacionRepository.deleteAllByLegajoIdAndAnhoAndMes(legajoId, anho, mes);
     }

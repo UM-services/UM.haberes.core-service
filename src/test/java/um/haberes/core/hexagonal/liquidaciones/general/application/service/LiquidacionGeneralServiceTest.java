@@ -12,18 +12,18 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.legajo_control.LegajoControlCrossSlice;
-import um.haberes.core.hexagonal.crossslice.legajo_control.model.LegajoControlView;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.PersonaCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.CargoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LegajoControlGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.LegajoControlView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.PersonaGateway;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.PadronLiquidacionGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ProcesoGeneralRepository;
-import um.haberes.core.hexagonal.liquidaciones.reglas.ReglasElegibilidadLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ReglasLiquidacionGeneralGateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -40,22 +40,22 @@ class LiquidacionGeneralServiceTest {
     private static final Long LEGAJO_GOMEZ = 1002L;
 
     @Mock
-    private PersonaCrossSlice personaCrossSlice;
+    private PersonaGateway personaGateway;
 
     @Mock
-    private CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private CargoLiquidacionGateway cargoLiquidacionGateway;
 
     @Mock
-    private LiquidacionCrossSlice liquidacionCrossSlice;
+    private LiquidacionGateway liquidacionCrossSlice;
 
     @Mock
-    private NovedadCrossSlice novedadCrossSlice;
+    private NovedadGateway novedadGateway;
 
     @Mock
-    private LegajoControlCrossSlice legajoControlCrossSlice;
+    private LegajoControlGateway legajoControlCrossSlice;
 
     @Mock
-    private ReglasElegibilidadLiquidacion reglas;
+    private ReglasLiquidacionGeneralGateway reglas;
 
     @Mock
     private ProcesoGeneralRepository procesoGeneralRepository;
@@ -68,17 +68,17 @@ class LiquidacionGeneralServiceTest {
 
     @Test
     void padronAgregaPersonasCargosNovedadesLiquidacionesYControl() {
-        when(personaCrossSlice.liquidables()).thenReturn(List.of(
+        when(personaGateway.liquidables()).thenReturn(List.of(
                 persona(LEGAJO_PEREZ, "PEREZ", "JUAN", 1, "S"),
                 persona(LEGAJO_GOMEZ, "GOMEZ", "ANA", 9, "N")));
-        when(cargoLiquidacionCrossSlice.porPeriodo(ANHO, MES)).thenReturn(List.of(
+        when(cargoLiquidacionGateway.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 cargo(LEGAJO_PEREZ, true), cargo(LEGAJO_PEREZ, false)));
         when(liquidacionCrossSlice.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 liquidacion(LEGAJO_PEREZ, (byte) 0, new BigDecimal("100.00")),
                 liquidacion(LEGAJO_GOMEZ, (byte) 1, new BigDecimal("-50.00"))));
         when(legajoControlCrossSlice.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 new LegajoControlView(1L, LEGAJO_PEREZ, ANHO, MES, (byte) 1, (byte) 0, (byte) 0)));
-        when(novedadCrossSlice.legajosConNovedades(ANHO, MES)).thenReturn(Set.of(LEGAJO_PEREZ));
+        when(novedadGateway.legajosConNovedades(ANHO, MES)).thenReturn(Set.of(LEGAJO_PEREZ));
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
 
         PadronLiquidacionGeneral padron = service.obtener(ANHO, MES);
@@ -117,11 +117,11 @@ class LiquidacionGeneralServiceTest {
 
     @Test
     void resumenSoloCuentaNovedadesYNetoCeroDeLegajosDelPadron() {
-        when(personaCrossSlice.liquidables()).thenReturn(List.of(persona(LEGAJO_PEREZ, "PEREZ", "JUAN", 1, "S")));
-        when(cargoLiquidacionCrossSlice.porPeriodo(ANHO, MES)).thenReturn(List.of());
+        when(personaGateway.liquidables()).thenReturn(List.of(persona(LEGAJO_PEREZ, "PEREZ", "JUAN", 1, "S")));
+        when(cargoLiquidacionGateway.porPeriodo(ANHO, MES)).thenReturn(List.of());
         when(liquidacionCrossSlice.porPeriodo(ANHO, MES)).thenReturn(List.of());
         when(legajoControlCrossSlice.porPeriodo(ANHO, MES)).thenReturn(List.of());
-        when(novedadCrossSlice.legajosConNovedades(ANHO, MES)).thenReturn(Set.of(LEGAJO_PEREZ, 9999L));
+        when(novedadGateway.legajosConNovedades(ANHO, MES)).thenReturn(Set.of(LEGAJO_PEREZ, 9999L));
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
 
         PadronLiquidacionGeneral padron = service.obtener(ANHO, MES);
@@ -133,7 +133,7 @@ class LiquidacionGeneralServiceTest {
 
     @Test
     void sinControlNoHabilitaGenerarNiLiquidar() {
-        when(personaCrossSlice.liquidables()).thenReturn(List.of(persona(LEGAJO_PEREZ, "PEREZ", "JUAN", 1, "S")));
+        when(personaGateway.liquidables()).thenReturn(List.of(persona(LEGAJO_PEREZ, "PEREZ", "JUAN", 1, "S")));
         when(reglas.hayControl(ANHO, MES)).thenReturn(false);
 
         PadronLiquidacionGeneral padron = service.obtener(ANHO, MES);
@@ -147,7 +147,7 @@ class LiquidacionGeneralServiceTest {
     @Test
     void noIniciaProcesoSiElPeriodoNoTieneLegajosLiquidables() {
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
-        when(personaCrossSlice.liquidables()).thenReturn(List.of());
+        when(personaGateway.liquidables()).thenReturn(List.of());
 
         var inicio = service.iniciar(ANHO, MES, 99L);
 

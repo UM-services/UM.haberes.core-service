@@ -10,11 +10,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ProcesoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.NovedadGateway;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResultadoProcesoIndividual;
@@ -38,13 +38,13 @@ class LiquidarIndividualUseCaseImplTest {
     private static final Integer MES = 11;
 
     @Mock
-    private LiquidacionCrossSlice liquidacionCrossSlice;
+    private LiquidacionGateway liquidacionCrossSlice;
 
     @Mock
-    private NovedadCrossSlice novedadCrossSlice;
+    private NovedadGateway novedadCrossSlice;
 
     @Mock
-    private ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private ProcesoLiquidacionGateway procesoLiquidacionGateway;
 
     @Mock
     private LiquidacionIndividualReglas reglas;
@@ -60,7 +60,7 @@ class LiquidarIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.liquidar(LEGAJO, ANHO, MES, false);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.BLOQUEADA);
-        verify(procesoLiquidacionCrossSlice, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
     }
 
     @Test
@@ -71,7 +71,7 @@ class LiquidarIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.liquidar(LEGAJO, ANHO, MES, false);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.SIN_CONTROL);
-        verify(procesoLiquidacionCrossSlice, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
     }
 
     @Test
@@ -84,7 +84,7 @@ class LiquidarIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.liquidar(LEGAJO, ANHO, MES, false);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.PERSONA_NO_LIQUIDABLE);
-        verify(procesoLiquidacionCrossSlice, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
     }
 
     @Test
@@ -98,7 +98,7 @@ class LiquidarIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.liquidar(LEGAJO, ANHO, MES, false);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.PERIODO_NO_LIQUIDABLE);
-        verify(procesoLiquidacionCrossSlice, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).liquidar(anyLong(), anyInt(), anyInt(), anyBoolean());
     }
 
     @Test
@@ -109,7 +109,7 @@ class LiquidarIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.liquidar(LEGAJO, ANHO, MES, true);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.NO_LIQUIDABLE);
-        verify(procesoLiquidacionCrossSlice).liquidar(LEGAJO, ANHO, MES, true);
+        verify(procesoLiquidacionGateway).liquidar(LEGAJO, ANHO, MES, true);
     }
 
     @Test

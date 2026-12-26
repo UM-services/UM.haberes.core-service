@@ -19,7 +19,6 @@ import um.haberes.core.hexagonal.liquidaciones.recibo.application.service.Recibo
 import um.haberes.core.hexagonal.liquidaciones.recibo.infrastructure.web.dto.ReciboResumenResponse;
 import um.haberes.core.hexagonal.liquidaciones.recibo.infrastructure.web.mapper.ReciboDtoMapper;
 import um.haberes.core.hexagonal.liquidaciones.recibo.lote.application.service.ReciboLoteService;
-import um.haberes.core.hexagonal.liquidaciones.recibo.lote.infrastructure.persistence.entity.ReciboLoteJobEntity;
 import um.haberes.core.hexagonal.liquidaciones.recibo.lote.infrastructure.web.dto.IniciarReciboLoteRequest;
 import um.haberes.core.hexagonal.liquidaciones.recibo.lote.infrastructure.web.dto.ReciboLoteItemResponse;
 import um.haberes.core.hexagonal.liquidaciones.recibo.lote.infrastructure.web.dto.ReciboLoteJobResponse;
@@ -43,7 +42,7 @@ public class ReciboLoteController {
             @PathVariable Integer mes, @RequestBody(required = false) IniciarReciboLoteRequest request) {
         String tipo = request == null ? null : request.getTipo();
         List<Long> legajoIds = request == null ? null : request.getLegajoIds();
-        ReciboLoteJobEntity job = service.iniciar(anho, mes, tipo, legajoIds);
+        var job = service.iniciar(anho, mes, tipo, legajoIds);
         service.procesar(job.getJobId());
         return new ResponseEntity<>(mapper.toResponse(job), HttpStatus.ACCEPTED);
     }
@@ -51,7 +50,7 @@ public class ReciboLoteController {
     @PostMapping("/{jobId}/reintentar")
     @RequierePermiso("liquidacion.recibo.emitir")
     public ResponseEntity<ReciboLoteJobResponse> reintentar(@PathVariable String jobId) {
-        ReciboLoteJobEntity job = service.reintentar(jobId);
+        var job = service.reintentar(jobId);
         service.procesar(job.getJobId());
         return new ResponseEntity<>(mapper.toResponse(job), HttpStatus.ACCEPTED);
     }

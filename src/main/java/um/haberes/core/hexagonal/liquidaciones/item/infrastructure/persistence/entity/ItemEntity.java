@@ -8,8 +8,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import um.haberes.core.model.AuditableEntity;
-import um.haberes.core.hexagonal.liquidaciones.codigo.infrastructure.persistence.entity.CodigoEntity;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.util.Jsonifyable;
 
 import java.math.BigDecimal;
@@ -40,13 +38,6 @@ public class ItemEntity extends AuditableEntity implements Jsonifyable {
 
     private BigDecimal importe = BigDecimal.ZERO;
 
-    @OneToOne(optional = true)
-    @JoinColumn(name = "legajoId", insertable = false, updatable = false)
-    private PersonaEntity persona = null;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "codigoId", insertable = false, updatable = false)
-    private CodigoEntity codigo = null;
 
     public String legajoKey() {
         return String.valueOf(legajoId) + "." + anho + "." + mes + "." + codigoId;

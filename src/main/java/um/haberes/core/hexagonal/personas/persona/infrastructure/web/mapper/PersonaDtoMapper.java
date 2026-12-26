@@ -3,11 +3,16 @@ package um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
+import um.haberes.core.hexagonal.personas.persona.domain.model.DependenciaPersona;
+import um.haberes.core.hexagonal.personas.persona.domain.model.FacultadPersonaResumen;
+import um.haberes.core.hexagonal.personas.persona.domain.model.GeograficaPersonaResumen;
 import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 import um.haberes.core.hexagonal.personas.persona.domain.model.PersonaSearch;
 import um.haberes.core.hexagonal.personas.persona.domain.model.PersonaPatch;
 import um.haberes.core.hexagonal.personas.persona.domain.model.UploadedFile;
+import um.haberes.core.hexagonal.personas.persona.infrastructure.web.dto.DependenciaPersonaResponse;
+import um.haberes.core.hexagonal.personas.persona.infrastructure.web.dto.FacultadPersonaResponse;
+import um.haberes.core.hexagonal.personas.persona.infrastructure.web.dto.GeograficaPersonaResponse;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.web.dto.PersonaPatchRequest;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.web.dto.PersonaRequest;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.web.dto.PersonaResponse;
@@ -17,8 +22,6 @@ import um.haberes.core.hexagonal.personas.persona.infrastructure.web.dto.Persona
 @Component
 @RequiredArgsConstructor
 public class PersonaDtoMapper {
-
-    private final DependenciaDtoMapper dependenciaDtoMapper;
 
     public Persona toDomain(PersonaRequest request) {
         if (request == null) {
@@ -140,13 +143,57 @@ public class PersonaDtoMapper {
                 .liquida(domain.getLiquida())
                 .estadoAfip(domain.getEstadoAfip())
                 .dependenciaId(domain.getDependenciaId())
-                .dependencia(dependenciaDtoMapper.toResponse(domain.getDependencia()))
+                .dependencia(toDependenciaResponse(domain.getDependencia()))
                 .salida(domain.getSalida())
                 .obraSocial(domain.getObraSocial())
                 .actividadAfip(domain.getActividadAfip())
                 .localidadAfip(domain.getLocalidadAfip())
                 .situacionAfip(domain.getSituacionAfip())
                 .modeloContratacionAfip(domain.getModeloContratacionAfip())
+                .build();
+    }
+
+    private DependenciaPersonaResponse toDependenciaResponse(DependenciaPersona dependencia) {
+        if (dependencia == null) {
+            return null;
+        }
+        return DependenciaPersonaResponse.builder()
+                .dependenciaId(dependencia.getDependenciaId())
+                .nombre(dependencia.getNombre())
+                .acronimo(dependencia.getAcronimo())
+                .facultadId(dependencia.getFacultadId())
+                .geograficaId(dependencia.getGeograficaId())
+                .facultad(toFacultadResponse(dependencia.getFacultad()))
+                .geografica(toGeograficaResponse(dependencia.getGeografica()))
+                .build();
+    }
+
+    private FacultadPersonaResponse toFacultadResponse(FacultadPersonaResumen facultad) {
+        if (facultad == null) {
+            return null;
+        }
+        return FacultadPersonaResponse.builder()
+                .facultadId(facultad.getFacultadId())
+                .nombre(facultad.getNombre())
+                .reducido(facultad.getReducido())
+                .server(facultad.getServer())
+                .backendServer(facultad.getBackendServer())
+                .backendPort(facultad.getBackendPort())
+                .dbName(facultad.getDbName())
+                .dsn(facultad.getDsn())
+                .build();
+    }
+
+    private GeograficaPersonaResponse toGeograficaResponse(GeograficaPersonaResumen geografica) {
+        if (geografica == null) {
+            return null;
+        }
+        return GeograficaPersonaResponse.builder()
+                .geograficaId(geografica.getGeograficaId())
+                .nombre(geografica.getNombre())
+                .reducido(geografica.getReducido())
+                .desarraigo(geografica.getDesarraigo())
+                .geograficaIdReemplazo(geografica.getGeograficaIdReemplazo())
                 .build();
     }
 

@@ -5,8 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
-import um.haberes.core.hexagonal.geografica.domain.model.Geografica;
 
 @Getter
 @Setter
@@ -38,7 +36,7 @@ public class Curso {
     @Builder.Default
     private Byte adicionalCargaHoraria = 0;
 
-    private Facultad facultad;
+    private FacultadResumen facultad;
 
-    private Geografica geografica;
+    private GeograficaResumen geografica;
 }

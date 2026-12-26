@@ -1,5 +1,10 @@
 package um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.mapper;
 
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.PersonaResponse;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.DependenciaResponse;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.FacultadDependenciaResponse;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.GeograficaDependenciaResponse;
+
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -8,16 +13,11 @@ import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidac
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.LiquidacionPeriodoResponse;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.LiquidacionRequest;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.LiquidacionResponse;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
 
 @Component
 @RequiredArgsConstructor
 public class LiquidacionDtoMapper {
 
-    private final PersonaDtoMapper personaDtoMapper;
-
-    private final DependenciaDtoMapper dependenciaDtoMapper;
 
     public Liquidacion toDomain(LiquidacionRequest request) {
         if (request == null) {
@@ -76,8 +76,8 @@ public class LiquidacionDtoMapper {
                 .bloqueado(domain.getBloqueado())
                 .estado(domain.getEstado())
                 .liquida(domain.getLiquida())
-                .persona(personaDtoMapper.toResponse(domain.getPersona()))
-                .dependencia(dependenciaDtoMapper.toResponse(domain.getDependencia()))
+                .persona(toPersonaResponse(domain))
+                .dependencia(toDependenciaResponse(domain))
                 .key(domain.key())
                 .build();
     }
@@ -100,6 +100,102 @@ public class LiquidacionDtoMapper {
                 .totalNeto(domain.getTotalNeto())
                 .bloqueado(domain.getBloqueado())
                 .periodo(domain.getPeriodo())
+                .build();
+    }
+
+    private PersonaResponse toPersonaResponse(Liquidacion domain) {
+        var p = domain.getPersona();
+        if (p == null) {
+            return null;
+        }
+        var d = p.getDependencia();
+        var f = d == null ? null : d.getFacultad();
+        var g = d == null ? null : d.getGeografica();
+        DependenciaResponse dependencia = d == null ? null : DependenciaResponse.builder()
+                .dependenciaId(d.getDependenciaId())
+                .nombre(d.getNombre())
+                .acronimo(d.getAcronimo())
+                .facultadId(d.getFacultadId())
+                .geograficaId(d.getGeograficaId())
+                .facultad(f == null ? null : FacultadDependenciaResponse.builder()
+                        .facultadId(f.getFacultadId())
+                        .nombre(f.getNombre())
+                        .reducido(f.getReducido())
+                        .server(f.getServer())
+                        .backendServer(f.getBackendServer())
+                        .backendPort(f.getBackendPort())
+                        .dbName(f.getDbName())
+                        .dsn(f.getDsn())
+                        .build())
+                .geografica(g == null ? null : GeograficaDependenciaResponse.builder()
+                        .geograficaId(g.getGeograficaId())
+                        .nombre(g.getNombre())
+                        .reducido(g.getReducido())
+                        .desarraigo(g.getDesarraigo())
+                        .geograficaIdReemplazo(g.getGeograficaIdReemplazo())
+                        .build())
+                .build();
+        return PersonaResponse.builder()
+                .legajoId(p.getLegajoId())
+                .documento(p.getDocumento())
+                .apellido(p.getApellido())
+                .nombre(p.getNombre())
+                .nacimiento(p.getNacimiento())
+                .altaDocente(p.getAltaDocente())
+                .ajusteDocente(p.getAjusteDocente())
+                .altaAdministrativa(p.getAltaAdministrativa())
+                .ajusteAdministrativo(p.getAjusteAdministrativo())
+                .altaEtec(p.getAltaEtec())
+                .estadoCivil(p.getEstadoCivil())
+                .situacionId(p.getSituacionId())
+                .reemplazoDesarraigo(p.getReemplazoDesarraigo())
+                .mitadDesarraigo(p.getMitadDesarraigo())
+                .cuil(p.getCuil())
+                .posgrado(p.getPosgrado())
+                .estado(p.getEstado())
+                .liquida(p.getLiquida())
+                .estadoAfip(p.getEstadoAfip())
+                .dependenciaId(p.getDependenciaId())
+                .dependencia(dependencia)
+                .salida(p.getSalida())
+                .obraSocial(p.getObraSocial())
+                .actividadAfip(p.getActividadAfip())
+                .localidadAfip(p.getLocalidadAfip())
+                .situacionAfip(p.getSituacionAfip())
+                .modeloContratacionAfip(p.getModeloContratacionAfip())
+                .build();
+    }
+
+    private DependenciaResponse toDependenciaResponse(Liquidacion domain) {
+        var d = domain.getDependencia();
+        if (d == null) {
+            return null;
+        }
+        var f = d.getFacultad();
+        var g = d.getGeografica();
+        return DependenciaResponse.builder()
+                .dependenciaId(d.getDependenciaId())
+                .nombre(d.getNombre())
+                .acronimo(d.getAcronimo())
+                .facultadId(d.getFacultadId())
+                .geograficaId(d.getGeograficaId())
+                .facultad(f == null ? null : FacultadDependenciaResponse.builder()
+                        .facultadId(f.getFacultadId())
+                        .nombre(f.getNombre())
+                        .reducido(f.getReducido())
+                        .server(f.getServer())
+                        .backendServer(f.getBackendServer())
+                        .backendPort(f.getBackendPort())
+                        .dbName(f.getDbName())
+                        .dsn(f.getDsn())
+                        .build())
+                .geografica(g == null ? null : GeograficaDependenciaResponse.builder()
+                        .geograficaId(g.getGeograficaId())
+                        .nombre(g.getNombre())
+                        .reducido(g.getReducido())
+                        .desarraigo(g.getDesarraigo())
+                        .geograficaIdReemplazo(g.getGeograficaIdReemplazo())
+                        .build())
                 .build();
     }
 }

@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.LiquidacionVersion;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.ports.out.LiquidacionVersionRepository;
-import um.haberes.core.model.LiquidacionVersionEntity;
-import um.haberes.core.repository.JpaLiquidacionVersionRepository;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.entity.LiquidacionVersionEntity;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.repository.JpaLiquidacionVersionRepository;
 
 @Component
 @RequiredArgsConstructor

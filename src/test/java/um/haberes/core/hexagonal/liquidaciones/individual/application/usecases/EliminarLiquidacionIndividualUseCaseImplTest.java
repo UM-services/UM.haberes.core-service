@@ -9,9 +9,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ProcesoLiquidacionGateway;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResultadoProcesoIndividual;
@@ -35,10 +35,10 @@ class EliminarLiquidacionIndividualUseCaseImplTest {
     private static final Integer MES = 11;
 
     @Mock
-    private LiquidacionCrossSlice liquidacionCrossSlice;
+    private LiquidacionGateway liquidacionCrossSlice;
 
     @Mock
-    private ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private ProcesoLiquidacionGateway procesoLiquidacionGateway;
 
     @Mock
     private LiquidacionIndividualReglas reglas;
@@ -53,7 +53,7 @@ class EliminarLiquidacionIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.eliminar(LEGAJO, ANHO, MES, false);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.SIN_LIQUIDACION);
-        verify(procesoLiquidacionCrossSlice, never())
+        verify(procesoLiquidacionGateway, never())
                 .eliminarLiquidacion(anyLong(), anyInt(), anyInt(), anyBoolean());
     }
 
@@ -67,7 +67,7 @@ class EliminarLiquidacionIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.eliminar(LEGAJO, ANHO, MES, false);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.BLOQUEADA);
-        verify(procesoLiquidacionCrossSlice, never())
+        verify(procesoLiquidacionGateway, never())
                 .eliminarLiquidacion(anyLong(), anyInt(), anyInt(), anyBoolean());
     }
 
@@ -80,7 +80,7 @@ class EliminarLiquidacionIndividualUseCaseImplTest {
         ResultadoProcesoIndividual resultado = useCase.eliminar(LEGAJO, ANHO, MES, true);
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.ELIMINADA);
-        verify(procesoLiquidacionCrossSlice).eliminarLiquidacion(LEGAJO, ANHO, MES, true);
+        verify(procesoLiquidacionGateway).eliminarLiquidacion(LEGAJO, ANHO, MES, true);
     }
 
     @Test

@@ -14,8 +14,8 @@ public interface JpaEtecPresentismoRepository extends JpaRepository<EtecPresenti
     Optional<EtecPresentismoEntity> findByAsignacionCargoIdAndAnhoAndMes(
             Long asignacionCargoId, Integer anho, Integer mes);
 
-    List<EtecPresentismoEntity> findAllByAsignacionLegajoIdAndAnhoAndMesOrderByPresentismoIdAsc(
-            Long legajoId, Integer anho, Integer mes);
+    List<EtecPresentismoEntity> findAllByAsignacionCargoIdInAndAnhoAndMesOrderByPresentismoIdAsc(
+            List<Long> asignacionCargoIds, Integer anho, Integer mes);
 
     List<EtecPresentismoEntity> findAllByAnhoAndMesOrderByPresentismoIdAsc(Integer anho, Integer mes);
 

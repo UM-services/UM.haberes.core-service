@@ -2,8 +2,6 @@ package um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.en
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
@@ -13,9 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import um.haberes.core.model.AfipSituacionEntity;
 import um.haberes.core.model.AuditableEntity;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistence.entity.DependenciaEntity;
 
 import java.math.BigDecimal;
 import java.text.MessageFormat;
@@ -99,13 +95,6 @@ public class PersonaEntity extends AuditableEntity {
 
     private Integer modeloContratacionAfip;
 
-    @OneToOne(optional = true)
-    @JoinColumn(name = "dependenciaId", insertable = false, updatable = false)
-    private DependenciaEntity dependencia;
-
-    @OneToOne(optional = true)
-    @JoinColumn(name = "situacionAfip", insertable = false, updatable = false)
-    private AfipSituacionEntity afipSituacion;
 
     public String getApellidoNombre() {
         return MessageFormat.format("{0}, {1}", this.apellido, this.nombre);

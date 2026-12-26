@@ -20,13 +20,14 @@ import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.VarianteAfip;
 import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.layout.RegistralLayout;
 import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.layout.SicoreLayout;
 import um.haberes.core.hexagonal.liquidaciones.afip.domain.ports.in.GenerarArchivoAfipUseCase;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
-import um.haberes.core.model.ActividadEntity;
-import um.haberes.core.service.ActividadService;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.ActividadPeriodoView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.ports.out.ActividadGateway;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.ItemLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.PersonaFiscalItemView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.ports.out.ItemGateway;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.LiquidacionFiscalView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.model.PersonaFiscalView;
+import um.haberes.core.hexagonal.liquidaciones.afip.domain.ports.out.LiquidacionAfipGateway;
 
 /**
  * Genera los archivos AFIP replicando {@code frmGenSICORE} del legacy.
@@ -57,9 +58,9 @@ public class GenerarArchivoAfipUseCaseImpl implements GenerarArchivoAfipUseCase 
     private static final String CONVENIO_NO_DOCENTE = "0326/00";
     private static final long CATEGORIA_NO_DOCENTE = 26519L;
 
-    private final ItemService itemService;
-    private final LiquidacionService liquidacionService;
-    private final ActividadService actividadService;
+    private final ItemGateway itemGateway;
+    private final LiquidacionAfipGateway liquidacionGateway;
+    private final ActividadGateway actividadGateway;
 
     @Override
     public ArchivoAfip generar(Integer anho, Integer mes, VarianteAfip variante) {
@@ -74,27 +75,27 @@ public class GenerarArchivoAfipUseCaseImpl implements GenerarArchivoAfipUseCase 
 
     private ArchivoAfip generarSicore(Integer anho, Integer mes) {
         LocalDate ultimoDia = YearMonth.of(anho, mes).atEndOfMonth();
-        List<Item> items = new ArrayList<>();
-        items.addAll(itemService.getItemsByCodigo(CODIGO_RETENCION_GANANCIAS, anho, mes));
-        items.addAll(itemService.getItemsByCodigo(CODIGO_DEVOLUCION_GANANCIAS, anho, mes));
-        items.addAll(itemService.getItemsByCodigo(CODIGO_DEVOLUCION_GANANCIAS_2, anho, mes));
+        List<ItemLiquidacionView> items = new ArrayList<>();
+        items.addAll(itemGateway.porCodigos(
+                List.of(CODIGO_RETENCION_GANANCIAS, CODIGO_DEVOLUCION_GANANCIAS, CODIGO_DEVOLUCION_GANANCIAS_2),
+                anho, mes));
 
         StringBuilder contenido = new StringBuilder();
         List<LegajoOmitidoAfip> omitidos = new ArrayList<>();
         int secuencia = 100;
         int cantidad = 0;
 
-        for (Item item : items) {
-            String cuil = cuil(item.getPersona());
+        for (ItemLiquidacionView item : items) {
+            String cuil = cuil(item.persona());
             if (cuil == null) {
-                omitidos.add(omitido(item.getLegajoId(), item.getPersona(),
+                omitidos.add(omitido(item.legajoId(), item.persona(),
                         "Sin persona o CUIL de 11 dígitos"));
                 continue;
             }
 
-            int codigoId = item.getCodigoId() == null ? 0 : item.getCodigoId();
+            int codigoId = item.codigoId() == null ? 0 : item.codigoId();
             boolean retencion = codigoId == CODIGO_RETENCION_GANANCIAS;
-            BigDecimal importe = absoluto(item.getImporte());
+            BigDecimal importe = absoluto(item.importe());
 
             RegistroRetencion registro = RegistroRetencion.builder()
                     .comprobante(retencion ? COMPROBANTE_RETENCION : COMPROBANTE_DEVOLUCION)
@@ -114,33 +115,33 @@ public class GenerarArchivoAfipUseCaseImpl implements GenerarArchivoAfipUseCase 
     }
 
     private ArchivoAfip generarRegistral(Integer anho, Integer mes, boolean docente) {
-        List<Liquidacion> liquidaciones = liquidacionService.getLiquidacionesByPeriodo(anho, mes);
-        Map<Long, ActividadEntity> actividades = actividadService.findAllByAnhoAndMes(anho, mes).stream()
-                .filter(actividad -> actividad.getLegajoId() != null)
-                .collect(Collectors.toMap(ActividadEntity::getLegajoId, Function.identity(),
+        List<LiquidacionFiscalView> liquidaciones = liquidacionGateway.porPeriodoFiscal(anho, mes);
+        Map<Long, ActividadPeriodoView> actividades = actividadGateway.porPeriodo(anho, mes).stream()
+                .filter(actividad -> actividad.legajoId() != null)
+                .collect(Collectors.toMap(ActividadPeriodoView::legajoId, Function.identity(),
                         (primera, segunda) -> primera));
 
         StringBuilder contenido = new StringBuilder();
         List<LegajoOmitidoAfip> omitidos = new ArrayList<>();
         int cantidad = 0;
 
-        for (Liquidacion liquidacion : liquidaciones) {
-            Persona persona = liquidacion.getPersona();
+        for (LiquidacionFiscalView liquidacion : liquidaciones) {
+            PersonaFiscalView persona = liquidacion.persona();
             String cuil = cuil(persona);
             if (cuil == null) {
-                omitidos.add(omitido(liquidacion.getLegajoId(), persona,
+                omitidos.add(omitido(liquidacion.legajoId(), persona,
                         "Sin persona o CUIL de 11 dígitos"));
                 continue;
             }
 
-            ActividadEntity actividad = actividades.get(liquidacion.getLegajoId());
+            ActividadPeriodoView actividad = actividades.get(liquidacion.legajoId());
             if (actividad == null) {
-                omitidos.add(omitido(liquidacion.getLegajoId(), persona, "Sin actividad en el período"));
+                omitidos.add(omitido(liquidacion.legajoId(), persona, "Sin actividad en el período"));
                 continue;
             }
 
-            boolean esDocente = Byte.valueOf((byte) 1).equals(actividad.getDocente());
-            boolean esNoDocente = Byte.valueOf((byte) 0).equals(actividad.getDocente());
+            boolean esDocente = Byte.valueOf((byte) 1).equals(actividad.docente());
+            boolean esNoDocente = Byte.valueOf((byte) 0).equals(actividad.docente());
             if (docente ? !esDocente : !esNoDocente) {
                 continue;
             }
@@ -183,11 +184,19 @@ public class GenerarArchivoAfipUseCaseImpl implements GenerarArchivoAfipUseCase 
         }
     }
 
-    private String cuil(Persona persona) {
-        if (persona == null || persona.getCuil() == null) {
+    private String cuil(PersonaFiscalView persona) {
+        return persona == null ? null : cuilTexto(persona.cuil());
+    }
+
+    private String cuil(PersonaFiscalItemView persona) {
+        return persona == null ? null : cuilTexto(persona.cuil());
+    }
+
+    private String cuilTexto(String cuil) {
+        if (cuil == null) {
             return null;
         }
-        String digitos = persona.getCuil().replaceAll("\\D", "");
+        String digitos = cuil.replaceAll("\\D", "");
         return digitos.length() == 11 ? digitos : null;
     }
 
@@ -195,13 +204,20 @@ public class GenerarArchivoAfipUseCaseImpl implements GenerarArchivoAfipUseCase 
         return valor == null ? BigDecimal.ZERO : valor.abs();
     }
 
-    private LegajoOmitidoAfip omitido(Long legajoId, Persona persona, String motivo) {
-        String apellidoNombre = persona == null
-                ? ""
-                : (persona.getApellido() + ", " + persona.getNombre()).trim();
+    private LegajoOmitidoAfip omitido(Long legajoId, PersonaFiscalView persona, String motivo) {
+        return omitido(legajoId, persona == null ? null : persona.apellido() + ", " + persona.nombre(),
+                motivo);
+    }
+
+    private LegajoOmitidoAfip omitido(Long legajoId, PersonaFiscalItemView persona, String motivo) {
+        return omitido(legajoId, persona == null ? null : persona.apellido() + ", " + persona.nombre(),
+                motivo);
+    }
+
+    private LegajoOmitidoAfip omitido(Long legajoId, String apellidoNombre, String motivo) {
         return LegajoOmitidoAfip.builder()
                 .legajoId(legajoId)
-                .apellidoNombre(apellidoNombre)
+                .apellidoNombre(apellidoNombre == null ? "" : apellidoNombre.trim())
                 .motivo(motivo)
                 .build();
     }

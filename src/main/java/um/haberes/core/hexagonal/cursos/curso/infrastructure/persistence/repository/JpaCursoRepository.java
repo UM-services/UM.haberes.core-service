@@ -10,7 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import um.haberes.core.hexagonal.cursos.curso.infrastructure.persistence.entity.CursoEntity;
-import um.haberes.core.repository.JpaCursoRepositoryCustom;
+import um.haberes.core.hexagonal.cursos.curso.infrastructure.persistence.repository.JpaCursoRepositoryCustom;
 
 /**
  * @author daniel

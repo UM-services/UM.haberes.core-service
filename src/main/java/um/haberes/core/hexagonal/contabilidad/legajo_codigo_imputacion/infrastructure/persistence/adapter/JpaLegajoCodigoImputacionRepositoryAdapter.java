@@ -42,6 +42,16 @@ public class JpaLegajoCodigoImputacionRepositoryAdapter implements LegajoCodigoI
     }
 
     @Override
+    public List<LegajoCodigoImputacion> findByLegajosAndCodigos(List<Long> legajoIds, Integer anho, Integer mes,
+            List<Integer> codigoIds) {
+        if (legajoIds == null || legajoIds.isEmpty() || codigoIds == null || codigoIds.isEmpty()) return List.of();
+        return jpaLegajoCodigoImputacionRepository
+                .findAllByLegajoIdInAndAnhoAndMesAndCodigoIdIn(legajoIds, anho, mes, codigoIds).stream()
+                .map(legajoCodigoImputacionMapper::toDomain)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public void deleteAllByLegajo(Long legajoId, Integer anho, Integer mes) {
         jpaLegajoCodigoImputacionRepository.deleteAllByLegajoIdAndAnhoAndMes(legajoId, anho, mes);
     }

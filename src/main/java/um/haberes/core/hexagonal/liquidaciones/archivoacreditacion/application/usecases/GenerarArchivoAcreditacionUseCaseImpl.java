@@ -14,13 +14,12 @@ import org.springframework.stereotype.Component;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import um.haberes.core.exception.LegajoBancoException;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.exception.AcreditacionException;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.application.service.AcreditacionService;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion.domain.model.Acreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.exception.ArchivoAcreditacionException;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.AcreditacionArchivoView;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacionFiltro;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.BancoArchivoAcreditacion;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ValidadorAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.EtapaArchivoAcreditacionJob;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.LegajoAcreditar;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ProgresoArchivoAcreditacionJob;
@@ -28,14 +27,12 @@ import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.layout.SantanderLayout;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.in.GenerarArchivoAcreditacionUseCase;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.in.PrepararAcreditacionesUseCase;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.entity.LiquidacionEntity;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.mapper.LiquidacionMapper;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.haberes.core.model.LegajoBancoEntity;
-import um.haberes.core.model.ExcluidoEntity;
-import um.haberes.core.service.ExcluidoService;
-import um.haberes.core.service.LegajoBancoService;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionArchivoGateway;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionBancariaGateway;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.LiquidacionArchivoGateway;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ExcluidoView;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.LegajoBancoView;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.LiquidacionAcreditacion;
 
 /**
  * Réplica de {@code generateFileSantanderAll}/{@code generateFileOtrosBancosAll} y de las
@@ -46,22 +43,11 @@ import um.haberes.core.service.LegajoBancoService;
 @Slf4j
 public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcreditacionUseCase {
 
-    private static final String MOTIVO_EXCLUIDO = "Excluido";
-    private static final String MOTIVO_CBU = "Error de CBU";
-    private static final String MOTIVO_IMPORTE = "Sin importe a PAGAR";
-    private static final String MOTIVO_CUIL = "Error de CUIL";
-    private static final String MOTIVO_SANTANDER = "No corresponde SANTANDER";
-    private static final String MOTIVO_OTROS = "No Corresponde OTROS BANCOS";
-    private static final String MOTIVO_SIN_LIQUIDACION = "Sin liquidación";
-    private static final String MOTIVO_SIN_PERSONA = "Sin persona";
+    private static final String MOTIVO_CBU = ValidadorAcreditacion.MOTIVO_CBU;
 
-    private static final String PREFIJO_CBU_SANTANDER = "072";
-
-    private final LegajoBancoService legajoBancoService;
-    private final ExcluidoService excluidoService;
-    private final LiquidacionService liquidacionService;
-    private final LiquidacionMapper liquidacionMapper;
-    private final AcreditacionService acreditacionService;
+    private final AcreditacionBancariaGateway acreditacionCrossSlice;
+    private final LiquidacionArchivoGateway liquidacionGateway;
+    private final AcreditacionArchivoGateway acreditacionGateway;
     private final PrepararAcreditacionesUseCase prepararAcreditacionesUseCase;
 
     private enum Banco {
@@ -128,7 +114,7 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
         }
 
         Set<Long> excluidos = individual ? Set.of()
-                : excluidoService.findAllByPeriodo(anho, mes).stream().map(ExcluidoEntity::getLegajoId)
+                : acreditacionCrossSlice.excluidosPorPeriodo(anho, mes).stream().map(ExcluidoView::legajoId)
                         .collect(Collectors.toSet());
 
         List<String> lineas = new ArrayList<>();
@@ -140,10 +126,10 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
 
         for (Candidato candidato : candidatos) {
             if (individual) {
-                excluidoService.deleteByUnique(candidato.legajoId(), anho, mes);
+                acreditacionCrossSlice.eliminarExcluido(candidato.legajoId(), anho, mes);
             }
             BigDecimal importe = candidato.acreditado() == null ? BigDecimal.ZERO : candidato.acreditado();
-            String apellidoNombre = candidato.persona() == null ? "" : candidato.persona().getApellidoNombre();
+            String apellidoNombre = candidato.apellidoNombre() == null ? "" : candidato.apellidoNombre();
 
             List<String> motivos = motivos(candidato, banco, excluidos);
             if (!motivos.isEmpty()) {
@@ -159,10 +145,10 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
             }
 
             lineas.add(SantanderLayout.detalle(candidato.legajoId(), anho, mes, apellidoNombre,
-                    candidato.persona().getCuil(), candidato.cbu(), fechaPago, importe, formaPago));
+                    candidato.cuil(), candidato.cbu(), fechaPago, importe, formaPago));
             total = total.add(importe);
             cantidad++;
-            liquidacionService.acreditado(liquidacionMapper.toDomain(candidato.liquidacion()),
+            liquidacionGateway.acreditar(candidato.liquidacion(),
                     fechaPago.atStartOfDay().atOffset(ZoneOffset.UTC));
         }
 
@@ -191,51 +177,13 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
     }
 
     private List<String> motivos(Candidato candidato, Banco banco, Set<Long> excluidos) {
-        List<String> motivos = new ArrayList<>();
-        if (candidato.motivoForzado() != null) {
-            motivos.add(candidato.motivoForzado());
-            return motivos;
-        }
-        if (excluidos.contains(candidato.legajoId())) {
-            motivos.add(MOTIVO_EXCLUIDO);
-            return motivos;
-        }
-        if (candidato.persona() == null) {
-            motivos.add(MOTIVO_SIN_PERSONA);
-            return motivos;
-        }
-        String cbu = candidato.cbu() == null ? "" : candidato.cbu();
-        if (banco == Banco.SANTANDER && !cbu.startsWith(PREFIJO_CBU_SANTANDER)) {
-            motivos.add(MOTIVO_SANTANDER);
-            return motivos;
-        }
-        if (banco == Banco.OTROS_BANCOS && cbu.startsWith(PREFIJO_CBU_SANTANDER)) {
-            motivos.add(MOTIVO_OTROS);
-            return motivos;
-        }
-        boolean cbuOk = cbu.length() == 22;
-        BigDecimal importe = candidato.acreditado() == null ? BigDecimal.ZERO : candidato.acreditado();
-        boolean importeOk = importe.compareTo(BigDecimal.ZERO) > 0;
-        if (banco == Banco.SANTANDER) {
-            if (!cbuOk) {
-                motivos.add(MOTIVO_CBU);
-            }
-            if (!importeOk) {
-                motivos.add(MOTIVO_IMPORTE);
-            }
-        } else if (!importeOk) {
-            // El legacy de Otros Bancos deja un solo motivo: el último pisa al anterior.
-            motivos.add(MOTIVO_IMPORTE);
-        } else if (!cbuOk) {
-            motivos.add(MOTIVO_CBU);
-        }
-        if (importeOk && !cuilValido(candidato.persona().getCuil())) {
-            motivos.add(MOTIVO_CUIL);
-        }
-        if (motivos.isEmpty() && candidato.liquidacion() == null) {
-            motivos.add(MOTIVO_SIN_LIQUIDACION);
-        }
-        return motivos;
+        boolean personaPresente = candidato.personaPresente();
+        String cuil = personaPresente ? candidato.cuil() : null;
+        return ValidadorAcreditacion.motivos(candidato.legajoId(), candidato.cbu(), candidato.acreditado(),
+                cuil, personaPresente, candidato.liquidacion() != null, excluidos,
+                banco == Banco.SANTANDER ? BancoArchivoAcreditacion.SANTANDER
+                        : BancoArchivoAcreditacion.OTROS_BANCOS,
+                candidato.motivoForzado());
     }
 
     private void prepararPeriodo(ArchivoAcreditacionFiltro filtro, ProgresoArchivoAcreditacionJob progreso) {
@@ -251,21 +199,27 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
         String salida = normalizarSalida(filtro.getSalida());
         int dependenciaId = filtro.getDependenciaId() == null ? 0 : filtro.getDependenciaId();
         int codigoId = filtro.getCodigoId() == null ? 0 : filtro.getCodigoId();
-        List<LegajoBancoEntity> legajoBancos;
+        List<LegajoBancoView> legajoBancos;
         if (banco == Banco.SANTANDER) {
             legajoBancos = codigoId > 0
-                    ? legajoBancoService.findAllSantanderConCodigo(salida, filtro.getAnho(), filtro.getMes(),
+                    ? acreditacionCrossSlice.legajosSantanderConCodigo(salida, filtro.getAnho(), filtro.getMes(),
                             dependenciaId, codigoId)
-                    : legajoBancoService.findAllSantander(salida, filtro.getAnho(), filtro.getMes(), dependenciaId);
+                    : acreditacionCrossSlice.legajosSantander(salida, filtro.getAnho(), filtro.getMes(), dependenciaId);
         } else {
             legajoBancos = codigoId > 0
-                    ? legajoBancoService.findAllOtrosBancosConCodigo(salida, filtro.getAnho(), filtro.getMes(),
+                    ? acreditacionCrossSlice.legajosOtrosBancosConCodigo(salida, filtro.getAnho(), filtro.getMes(),
                             dependenciaId, codigoId)
-                    : legajoBancoService.findAllOtrosBancos(salida, filtro.getAnho(), filtro.getMes(), dependenciaId);
+                    : acreditacionCrossSlice.legajosOtrosBancos(salida, filtro.getAnho(), filtro.getMes(), dependenciaId);
         }
         return legajoBancos.stream()
-                .map(legajoBanco -> new Candidato(legajoBanco.getLegajoId(), legajoBanco.getCbu(),
-                        legajoBanco.getAcreditado(), legajoBanco.getPersona(), legajoBanco.getLiquidacion(), null))
+                .map(legajoBanco -> {
+                    var persona = legajoBanco.getPersona();
+                    return new Candidato(legajoBanco.getLegajoId(), legajoBanco.getCbu(),
+                            legajoBanco.getAcreditado(),
+                            persona == null ? null : persona.getApellidoNombre(),
+                            persona == null ? null : persona.getCuil(), persona != null,
+                            legajoBanco.getLiquidacion(), null);
+                })
                 .toList();
     }
 
@@ -280,20 +234,18 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
             if (!vistos.add(legajo.getLegajoId() + ":" + cbu)) {
                 continue;
             }
-            LegajoBancoEntity legajoBanco;
-            try {
-                legajoBanco = legajoBancoService.findByUnique(legajo.getLegajoId(), filtro.getAnho(),
-                        filtro.getMes(), cbu);
-            } catch (LegajoBancoException e) {
-                legajoBanco = null;
-            }
+            LegajoBancoView legajoBanco = acreditacionCrossSlice.buscarLegajoPorUnique(legajo.getLegajoId(),
+                    filtro.getAnho(), filtro.getMes(), cbu);
             if (legajoBanco == null) {
                 candidatos.add(new Candidato(legajo.getLegajoId(), cbu, legajo.getAcreditado(), null, null,
-                        MOTIVO_CBU));
+                        false, null, MOTIVO_CBU));
             } else {
                 BigDecimal acreditado = legajo.getAcreditado() == null ? legajoBanco.getAcreditado()
                         : legajo.getAcreditado();
-                candidatos.add(new Candidato(legajo.getLegajoId(), cbu, acreditado, legajoBanco.getPersona(),
+                var persona = legajoBanco.getPersona();
+                candidatos.add(new Candidato(legajo.getLegajoId(), cbu, acreditado,
+                        persona == null ? null : persona.getApellidoNombre(),
+                        persona == null ? null : persona.getCuil(), persona != null,
                         legajoBanco.getLiquidacion(), null));
             }
         }
@@ -301,21 +253,22 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
     }
 
     private void marcarPeriodo(Integer anho, Integer mes) {
-        try {
-            Acreditacion acreditacion = acreditacionService.findByPeriodo(anho, mes);
-            acreditacion.setAcreditado((byte) 1);
-            acreditacionService.update(acreditacion, acreditacion.getAcreditacionId());
-        } catch (AcreditacionException e) {
-            acreditacionService.add(Acreditacion.builder()
-                    .anho(anho)
-                    .mes(mes)
-                    .acreditado((byte) 1)
-                    .ordenContable(0)
-                    .sueldosOriginal(BigDecimal.ZERO)
-                    .sueldosAjustados(BigDecimal.ZERO)
-                    .contribucionesPatronales(BigDecimal.ZERO)
-                    .build());
+        var existente = acreditacionGateway.porPeriodo(anho, mes);
+        if (existente.isPresent()) {
+            AcreditacionArchivoView actual = existente.get();
+            actual.setAcreditado((byte) 1);
+            acreditacionGateway.actualizar(actual);
+            return;
         }
+        acreditacionGateway.crear(AcreditacionArchivoView.builder()
+                .anho(anho)
+                .mes(mes)
+                .acreditado((byte) 1)
+                .ordenContable(0)
+                .sueldosOriginal(BigDecimal.ZERO)
+                .sueldosAjustados(BigDecimal.ZERO)
+                .contribucionesPatronales(BigDecimal.ZERO)
+                .build());
     }
 
     private static String nombreArchivo(Banco banco, boolean individual, Integer anho, Integer mes, boolean cci) {
@@ -334,10 +287,6 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
         };
     }
 
-    private static boolean cuilValido(String cuil) {
-        return cuil != null && cuil.matches("\\d{11}");
-    }
-
     private static void validar(ArchivoAcreditacionFiltro filtro) {
         if (filtro == null || filtro.getAnho() == null || filtro.getMes() == null) {
             throw new ArchivoAcreditacionException("Debe indicar año y mes");
@@ -354,7 +303,7 @@ public class GenerarArchivoAcreditacionUseCaseImpl implements GenerarArchivoAcre
         }
     }
 
-    private record Candidato(Long legajoId, String cbu, BigDecimal acreditado, PersonaEntity persona,
-            LiquidacionEntity liquidacion, String motivoForzado) {
+    private record Candidato(Long legajoId, String cbu, BigDecimal acreditado, String apellidoNombre,
+            String cuil, boolean personaPresente, LiquidacionAcreditacion liquidacion, String motivoForzado) {
     }
 }

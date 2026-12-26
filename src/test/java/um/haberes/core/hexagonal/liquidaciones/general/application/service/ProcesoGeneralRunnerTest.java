@@ -13,25 +13,24 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.legajo_control.LegajoControlCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.PersonaCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.CargoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LegajoControlGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ProcesoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.PersonaGateway;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.EstadoLegajoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.EstadoProcesoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.MotivoResultadoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.ProcesoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.ResultadoLegajoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.TipoProcesoGeneral;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.InelegibilidadGeneral;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.MotivoInelegibilidadGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ProcesoGeneralRepository;
-import um.haberes.core.hexagonal.liquidaciones.reglas.Inelegibilidad;
-import um.haberes.core.hexagonal.liquidaciones.reglas.MotivoInelegibilidad;
-import um.haberes.core.hexagonal.liquidaciones.reglas.ReglasElegibilidadLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ReglasLiquidacionGeneralGateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -57,29 +56,29 @@ class ProcesoGeneralRunnerTest {
     private ProcesoGeneralRepository procesoGeneralRepository;
 
     @Mock
-    private PersonaCrossSlice personaCrossSlice;
+    private PersonaGateway personaGateway;
 
     @Mock
-    private LiquidacionCrossSlice liquidacionCrossSlice;
+    private LiquidacionGateway liquidacionCrossSlice;
 
     @Mock
-    private LegajoControlCrossSlice legajoControlCrossSlice;
+    private LegajoControlGateway legajoControlCrossSlice;
 
     @Mock
-    private ReglasElegibilidadLiquidacion reglas;
+    private ReglasLiquidacionGeneralGateway reglas;
 
     @Mock
-    private ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private ProcesoLiquidacionGateway procesoLiquidacionGateway;
 
     @Mock
-    private CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private CargoLiquidacionGateway cargoLiquidacionGateway;
 
     private ProcesoGeneralRunner runner;
 
     @BeforeEach
     void setUp() {
-        runner = new ProcesoGeneralRunner(procesoGeneralRepository, personaCrossSlice, liquidacionCrossSlice,
-                legajoControlCrossSlice, reglas, procesoLiquidacionCrossSlice, cargoLiquidacionCrossSlice);
+        runner = new ProcesoGeneralRunner(procesoGeneralRepository, personaGateway, liquidacionCrossSlice,
+                legajoControlCrossSlice, reglas, procesoLiquidacionGateway, cargoLiquidacionGateway);
         ReflectionTestUtils.setField(runner, "concurrencia", 1);
     }
 
@@ -87,13 +86,13 @@ class ProcesoGeneralRunnerTest {
     void liquidarOmiteLegajoBloqueado() {
         dadoProceso(TipoProcesoGeneral.LIQUIDAR, false);
         when(reglas.bloqueo(any(), anyBoolean()))
-                .thenReturn(Optional.of(Inelegibilidad.de(MotivoInelegibilidad.BLOQUEADA,
-                        ReglasElegibilidadLiquidacion.MOTIVO_BLOQUEO)));
+                .thenReturn(Optional.of(InelegibilidadGeneral.de(MotivoInelegibilidadGeneral.BLOQUEADA,
+                        "La liquidación del período está bloqueada. Active «Forzar» para modificarla.")));
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice, never()).liquidar(any(), any(), any(), anyBoolean());
-        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).liquidar(any(), any(), any(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.OMITIDO);
         assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.BLOQUEADA);
@@ -111,8 +110,8 @@ class ProcesoGeneralRunnerTest {
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice).eliminarLiquidacion(LEGAJO, ANHO, MES, false);
-        verify(procesoLiquidacionCrossSlice, never()).liquidar(any(), any(), any(), anyBoolean());
+        verify(procesoLiquidacionGateway).eliminarLiquidacion(LEGAJO, ANHO, MES, false);
+        verify(procesoLiquidacionGateway, never()).liquidar(any(), any(), any(), anyBoolean());
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.OMITIDO);
         assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.PERIODO_NO_LIQUIDABLE);
@@ -129,7 +128,7 @@ class ProcesoGeneralRunnerTest {
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
         assertThat(detalleGuardado().detalle()).doesNotContain("Se eliminó");
     }
 
@@ -139,14 +138,14 @@ class ProcesoGeneralRunnerTest {
         when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
         when(reglas.validarPersona(LEGAJO, ANHO, MES)).thenReturn(Optional.of(
-                Inelegibilidad.de(MotivoInelegibilidad.PERSONA_NO_LIQUIDABLE, "no liquidable")));
+                InelegibilidadGeneral.de(MotivoInelegibilidadGeneral.PERSONA_NO_LIQUIDABLE, "no liquidable")));
         when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
                 .thenReturn(Optional.of(liquidacion(new BigDecimal("1000.00"))))
                 .thenReturn(Optional.empty());
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice).eliminarLiquidacion(LEGAJO, ANHO, MES, false);
+        verify(procesoLiquidacionGateway).eliminarLiquidacion(LEGAJO, ANHO, MES, false);
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.PERSONA_NO_LIQUIDABLE);
         assertThat(detalle.detalle()).contains("Se eliminó la liquidación previa");
@@ -162,7 +161,7 @@ class ProcesoGeneralRunnerTest {
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.motivo()).isEqualTo(MotivoResultadoGeneral.SIN_CONTROL);
         assertThat(detalle.detalle()).doesNotContain("Se eliminó");
@@ -174,7 +173,7 @@ class ProcesoGeneralRunnerTest {
         when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
         when(reglas.validarPersona(LEGAJO, ANHO, MES)).thenReturn(Optional.empty());
-        when(reglas.novedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
+        when(reglas.codigosNovedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
         when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(false);
         when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
                 .thenReturn(Optional.of(liquidacionBloqueada(new BigDecimal("1000.00"))));
@@ -182,7 +181,7 @@ class ProcesoGeneralRunnerTest {
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
+        verify(procesoLiquidacionGateway, never()).eliminarLiquidacion(any(), any(), any(), anyBoolean());
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.OMITIDO);
         assertThat(detalle.detalle()).contains("bloqueada");
@@ -194,7 +193,7 @@ class ProcesoGeneralRunnerTest {
         when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(false);
         when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
                 .thenReturn(Optional.of(liquidacion(new BigDecimal("1000.00"))));
-        doThrow(new RuntimeException("boom")).when(procesoLiquidacionCrossSlice)
+        doThrow(new RuntimeException("boom")).when(procesoLiquidacionGateway)
                 .eliminarLiquidacion(LEGAJO, ANHO, MES, false);
 
         runner.ejecutar(PROCESO_ID);
@@ -229,7 +228,7 @@ class ProcesoGeneralRunnerTest {
         when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
         when(reglas.validarPersona(LEGAJO, ANHO, MES)).thenReturn(Optional.empty());
-        when(reglas.novedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
+        when(reglas.codigosNovedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
         when(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).thenReturn(true);
         when(liquidacionCrossSlice.porClaveUnica(LEGAJO, ANHO, MES))
                 .thenReturn(Optional.empty())
@@ -238,7 +237,7 @@ class ProcesoGeneralRunnerTest {
         runner.ejecutar(PROCESO_ID);
 
         verify(legajoControlCrossSlice).desmarcarPeriodo(ANHO, MES);
-        verify(procesoLiquidacionCrossSlice).liquidar(LEGAJO, ANHO, MES, false);
+        verify(procesoLiquidacionGateway).liquidar(LEGAJO, ANHO, MES, false);
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.LIQUIDADO);
         assertThat(detalle.totalNeto()).isEqualByComparingTo("1234.56");
@@ -249,11 +248,11 @@ class ProcesoGeneralRunnerTest {
     void cargosOmiteBloqueadoSinForzar() {
         dadoProceso(TipoProcesoGeneral.CARGOS, true);
         when(reglas.bloqueo(any(), eq(false)))
-                .thenReturn(Optional.of(Inelegibilidad.de(MotivoInelegibilidad.BLOQUEADA, "bloqueada")));
+                .thenReturn(Optional.of(InelegibilidadGeneral.de(MotivoInelegibilidadGeneral.BLOQUEADA, "bloqueada")));
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice, never()).generarCargos(any(), any(), any());
+        verify(procesoLiquidacionGateway, never()).generarCargos(any(), any(), any());
         assertThat(detalleGuardado().resultado()).isEqualTo(EstadoLegajoGeneral.OMITIDO);
     }
 
@@ -261,12 +260,12 @@ class ProcesoGeneralRunnerTest {
     void cargosGeneraYCuentaDocentesYNoDocentes() {
         dadoProceso(TipoProcesoGeneral.CARGOS, false);
         when(reglas.bloqueo(any(), eq(false))).thenReturn(Optional.empty());
-        when(cargoLiquidacionCrossSlice.porLegajo(LEGAJO, ANHO, MES)).thenReturn(List.of(
+        when(cargoLiquidacionGateway.porLegajo(LEGAJO, ANHO, MES)).thenReturn(List.of(
                 cargo(true), cargo(false), cargo(false)));
 
         runner.ejecutar(PROCESO_ID);
 
-        verify(procesoLiquidacionCrossSlice).generarCargos(LEGAJO, ANHO, MES);
+        verify(procesoLiquidacionGateway).generarCargos(LEGAJO, ANHO, MES);
         ResultadoLegajoGeneral detalle = detalleGuardado();
         assertThat(detalle.resultado()).isEqualTo(EstadoLegajoGeneral.GENERADO);
         assertThat(detalle.detalle()).contains("1 docente(s) y 2 no docente(s)");
@@ -276,7 +275,7 @@ class ProcesoGeneralRunnerTest {
         ProcesoGeneral proceso = new ProcesoGeneral(PROCESO_ID, tipo, ANHO, MES,
                 EstadoProcesoGeneral.EN_CURSO, 1, 0, 0, 0, 0, forzar, 99L, OffsetDateTime.now(), null, null);
         when(procesoGeneralRepository.findById(PROCESO_ID)).thenReturn(Optional.of(proceso));
-        when(personaCrossSlice.liquidables()).thenReturn(List.of(persona()));
+        when(personaGateway.liquidables()).thenReturn(List.of(persona()));
     }
 
     private PersonaView persona() {
@@ -288,7 +287,7 @@ class ProcesoGeneralRunnerTest {
         when(reglas.bloqueo(any(), anyBoolean())).thenReturn(Optional.empty());
         when(reglas.hayControl(ANHO, MES)).thenReturn(true);
         when(reglas.validarPersona(LEGAJO, ANHO, MES)).thenReturn(Optional.empty());
-        when(reglas.novedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
+        when(reglas.codigosNovedades(LEGAJO, ANHO, MES)).thenReturn(List.of());
     }
 
     private LiquidacionView liquidacion(BigDecimal neto) {

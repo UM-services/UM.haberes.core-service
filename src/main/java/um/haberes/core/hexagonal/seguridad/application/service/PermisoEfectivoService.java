@@ -11,14 +11,14 @@ import um.haberes.core.hexagonal.seguridad.domain.model.Rol;
 import um.haberes.core.hexagonal.seguridad.domain.model.RolPermiso;
 import um.haberes.core.hexagonal.seguridad.domain.model.SeguridadConstantes;
 import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioPermiso;
+import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioSeguridad;
 import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioRol;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.PermisoRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.RolPermisoRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.RolRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioPermisoRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioRolRepository;
-import um.haberes.core.model.UsuarioEntity;
-import um.haberes.core.repository.JpaUsuarioRepository;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioSeguridadRepository;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -33,7 +33,7 @@ public class PermisoEfectivoService {
 
     public static final String CACHE = "permisosEfectivos";
 
-    private final JpaUsuarioRepository usuarioRepository;
+    private final UsuarioSeguridadRepository usuarioRepository;
     private final PermisoRepository permisoRepository;
     private final RolRepository rolRepository;
     private final RolPermisoRepository rolPermisoRepository;
@@ -45,10 +45,10 @@ public class PermisoEfectivoService {
         if (legajoId == null) {
             throw new SeguridadNotFoundException("legajoId es requerido");
         }
-        UsuarioEntity usuario = usuarioRepository.findByLegajoId(legajoId)
+        UsuarioSeguridad usuario = usuarioRepository.findByLegajoId(legajoId)
                 .orElseThrow(() -> new SeguridadNotFoundException("No existe el usuario " + legajoId));
 
-        boolean administrador = usuario.getAdministrador() != null && usuario.getAdministrador() == 1;
+        boolean administrador = usuario.administrador();
 
         Map<Long, Permiso> catalogo = new LinkedHashMap<>();
         for (Permiso permiso : permisoRepository.findAllByAplicacionAndActivo(

@@ -1,51 +1,33 @@
 package um.haberes.core.hexagonal.cursos.curso.infrastructure.web.mapper;
 
 import org.springframework.stereotype.Component;
-
-import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.cursos.curso.domain.model.Curso;
+import um.haberes.core.hexagonal.cursos.curso.domain.model.FacultadResumen;
+import um.haberes.core.hexagonal.cursos.curso.domain.model.GeograficaResumen;
 import um.haberes.core.hexagonal.cursos.curso.infrastructure.web.dto.CursoRequest;
 import um.haberes.core.hexagonal.cursos.curso.infrastructure.web.dto.CursoResponse;
-import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
-import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
+import um.haberes.core.hexagonal.cursos.curso.infrastructure.web.dto.FacultadCursoResponse;
+import um.haberes.core.hexagonal.cursos.curso.infrastructure.web.dto.GeograficaCursoResponse;
 
 @Component
-@RequiredArgsConstructor
 public class CursoDtoMapper {
 
-    private final FacultadDtoMapper facultadDtoMapper;
-    private final GeograficaDtoMapper geograficaDtoMapper;
-
     public Curso toDomain(CursoRequest request) {
-        if (request == null) {
-            return null;
-        }
+        if (request == null) return null;
         Curso.CursoBuilder builder = Curso.builder()
                 .facultadId(request.getFacultadId())
                 .geograficaId(request.getGeograficaId())
                 .nivelId(request.getNivelId());
-        if (request.getNombre() != null) {
-            builder.nombre(request.getNombre());
-        }
-        if (request.getAnual() != null) {
-            builder.anual(request.getAnual());
-        }
-        if (request.getSemestre1() != null) {
-            builder.semestre1(request.getSemestre1());
-        }
-        if (request.getSemestre2() != null) {
-            builder.semestre2(request.getSemestre2());
-        }
-        if (request.getAdicionalCargaHoraria() != null) {
-            builder.adicionalCargaHoraria(request.getAdicionalCargaHoraria());
-        }
+        if (request.getNombre() != null) builder.nombre(request.getNombre());
+        if (request.getAnual() != null) builder.anual(request.getAnual());
+        if (request.getSemestre1() != null) builder.semestre1(request.getSemestre1());
+        if (request.getSemestre2() != null) builder.semestre2(request.getSemestre2());
+        if (request.getAdicionalCargaHoraria() != null) builder.adicionalCargaHoraria(request.getAdicionalCargaHoraria());
         return builder.build();
     }
 
     public CursoResponse toResponse(Curso domain) {
-        if (domain == null) {
-            return null;
-        }
+        if (domain == null) return null;
         return CursoResponse.builder()
                 .cursoId(domain.getCursoId())
                 .nombre(domain.getNombre())
@@ -56,9 +38,23 @@ public class CursoDtoMapper {
                 .semestre2(domain.getSemestre2())
                 .nivelId(domain.getNivelId())
                 .adicionalCargaHoraria(domain.getAdicionalCargaHoraria())
-                .facultad(facultadDtoMapper.toResponse(domain.getFacultad()))
-                .geografica(geograficaDtoMapper.toResponse(domain.getGeografica()))
+                .facultad(toFacultad(domain.getFacultad()))
+                .geografica(toGeografica(domain.getGeografica()))
                 .build();
     }
 
+    private FacultadCursoResponse toFacultad(FacultadResumen f) {
+        if (f == null) return null;
+        return FacultadCursoResponse.builder()
+                .facultadId(f.getFacultadId()).nombre(f.getNombre()).reducido(f.getReducido())
+                .server(f.getServer()).backendServer(f.getBackendServer())
+                .backendPort(f.getBackendPort()).dbName(f.getDbName()).dsn(f.getDsn()).build();
+    }
+
+    private GeograficaCursoResponse toGeografica(GeograficaResumen g) {
+        if (g == null) return null;
+        return GeograficaCursoResponse.builder()
+                .geograficaId(g.getGeograficaId()).nombre(g.getNombre()).reducido(g.getReducido())
+                .desarraigo(g.getDesarraigo()).geograficaIdReemplazo(g.getGeograficaIdReemplazo()).build();
+    }
 }

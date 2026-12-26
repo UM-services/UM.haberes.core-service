@@ -10,7 +10,7 @@ import um.haberes.core.hexagonal.liquidaciones.bono.domain.model.BonoLote;
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.in.ObtenerBonoLoteUseCase;
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.out.BonoLoteDataPort;
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.out.LiquidacionQueryPort;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.DeleteZeroItemsByLegajoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.out.EliminarItemsEnCeroGateway;
 
 /**
  * Prepara el lote completo de bonos de una dependencia para que el reporte lo genere de una vez.
@@ -23,7 +23,7 @@ import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.DeleteZeroIt
 public class ObtenerBonoLoteUseCaseImpl implements ObtenerBonoLoteUseCase {
 
     private final LiquidacionQueryPort liquidacionQueryPort;
-    private final DeleteZeroItemsByLegajoUseCase deleteZeroItemsByLegajoUseCase;
+    private final EliminarItemsEnCeroGateway itemsGateway;
     private final BonoLoteDataPort bonoLoteDataPort;
 
     @Override
@@ -34,8 +34,7 @@ public class ObtenerBonoLoteUseCaseImpl implements ObtenerBonoLoteUseCase {
             throw new BonoException("No hay liquidaciones para la dependencia " + dependenciaId + " en "
                     + mes + "/" + anho);
         }
-        legajos.forEach(legajoId -> deleteZeroItemsByLegajoUseCase.deleteZeroItemsByLegajo(legajoId,
-                anho, mes));
+        legajos.forEach(legajoId -> itemsGateway.eliminarItemsEnCero(legajoId, anho, mes));
         BonoLote lote = bonoLoteDataPort.cargar(legajos, anho, mes, dependenciaId, salida);
         if (lote.control() == null) {
             throw new BonoException("No hay control del período " + mes + "/" + anho);

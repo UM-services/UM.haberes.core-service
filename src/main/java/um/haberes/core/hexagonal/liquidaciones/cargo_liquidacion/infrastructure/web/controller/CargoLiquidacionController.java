@@ -27,7 +27,7 @@ import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.web.dto.CargoLiquidacionResponse;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.web.dto.ReemplazoCargosRequest;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.infrastructure.web.mapper.CargoLiquidacionDtoMapper;
-import um.haberes.core.service.view.CargoLiquidacionPeriodoService;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionPeriodoGateway;
 
 /**
  * @author daniel
@@ -39,13 +39,13 @@ public class CargoLiquidacionController {
 
 	private final CargoLiquidacionService service;
 	private final CargoLiquidacionDtoMapper cargoLiquidacionDtoMapper;
-	private final CargoLiquidacionPeriodoService cargoLiquidacionPeriodoService;
+	private final CargoLiquidacionPeriodoGateway cargoLiquidacionPeriodoCrossSlice;
 
 	public CargoLiquidacionController(CargoLiquidacionService service, CargoLiquidacionDtoMapper cargoLiquidacionDtoMapper,
-			CargoLiquidacionPeriodoService cargoLiquidacionPeriodoService) {
+			CargoLiquidacionPeriodoGateway cargoLiquidacionPeriodoCrossSlice) {
 		this.service = service;
 		this.cargoLiquidacionDtoMapper = cargoLiquidacionDtoMapper;
-		this.cargoLiquidacionPeriodoService = cargoLiquidacionPeriodoService;
+		this.cargoLiquidacionPeriodoCrossSlice = cargoLiquidacionPeriodoCrossSlice;
 	}
 
 	@GetMapping("/legajo/{legajoId}/{anho}/{mes}")
@@ -104,7 +104,7 @@ public class CargoLiquidacionController {
 	@GetMapping("/legajoresto/{legajoId}/{anho}/{mes}/{categoriaId}")
 	public ResponseEntity<List<CargoLiquidacionPeriodoResponse>> findAllRestoByLegajo(@PathVariable Long legajoId,
 																			  @PathVariable Integer anho, @PathVariable Integer mes, @PathVariable Integer categoriaId) {
-		return new ResponseEntity<>(cargoLiquidacionPeriodoService.findAllRestoByLegajo(legajoId, anho, mes, categoriaId).stream()
+		return new ResponseEntity<>(cargoLiquidacionPeriodoCrossSlice.restoPorLegajo(legajoId, anho, mes, categoriaId).stream()
 				.map(cargoLiquidacionDtoMapper::toPeriodoResponse)
 				.collect(Collectors.toList()), HttpStatus.OK);
 	}

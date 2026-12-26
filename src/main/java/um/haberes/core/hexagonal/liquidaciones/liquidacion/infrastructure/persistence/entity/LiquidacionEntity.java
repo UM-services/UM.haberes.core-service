@@ -9,8 +9,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import um.haberes.core.model.AuditableEntity;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.persistence.entity.DependenciaEntity;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -58,14 +56,6 @@ public class LiquidacionEntity extends AuditableEntity {
     private int estado = 0;
 
     private String liquida = "";
-
-    @OneToOne
-    @JoinColumn(name = "legajoId", insertable = false, updatable = false)
-    private PersonaEntity persona = null;
-
-    @OneToOne
-    @JoinColumn(name = "dependenciaId", insertable = false, updatable = false)
-    private DependenciaEntity dependencia = null;
 
     public String key() {
         return String.valueOf(legajoId) + "." + anho + "." + mes;

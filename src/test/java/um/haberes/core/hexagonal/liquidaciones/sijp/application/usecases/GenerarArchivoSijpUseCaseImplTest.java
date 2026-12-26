@@ -19,20 +19,20 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
-import um.haberes.core.hexagonal.liquidaciones.novedad.application.service.NovedadService;
-import um.haberes.core.hexagonal.liquidaciones.novedad.domain.model.Novedad;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.ControlSijpGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.ControlSijpView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.ItemLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.ItemGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.LegajoControlSijpGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.LegajoControlSijpView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.NovedadFiscalView;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.PersonaFiscalSijpView;
 import um.haberes.core.hexagonal.liquidaciones.sijp.application.exception.SijpException;
 import um.haberes.core.hexagonal.liquidaciones.sijp.application.exception.SijpSinControlException;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.ArchivoSijp;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.VarianteSijp;
 import um.haberes.core.hexagonal.liquidaciones.sijp.domain.model.layout.SijpLayout;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.model.LegajoControlEntity;
-import um.haberes.core.service.ControlService;
-import um.haberes.core.service.LegajoControlService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -44,34 +44,34 @@ class GenerarArchivoSijpUseCaseImplTest {
     private static final String CUIL = "20123456789";
 
     @Mock
-    private LegajoControlService legajoControlService;
+    private LegajoControlSijpGateway legajoControlCrossSlice;
 
     @Mock
-    private ControlService controlService;
+    private ControlSijpGateway controlCrossSlice;
 
     @Mock
-    private ItemService itemService;
+    private ItemGateway itemGateway;
 
     @Mock
-    private NovedadService novedadService;
+    private NovedadGateway novedadGateway;
 
     @InjectMocks
     private GenerarArchivoSijpUseCaseImpl useCase;
 
-    private ControlEntity control;
-    private PersonaEntity persona;
-    private LegajoControlEntity legajo;
+    private ControlSijpView control;
+    private PersonaFiscalSijpView persona;
+    private LegajoControlSijpView legajo;
 
     @BeforeEach
     void setUp() {
         control = control(ANHO, MES);
-        persona = persona();
-        legajo = legajo(persona);
+        persona = persona(CUIL);
+        legajo = new LegajoControlSijpView(LEGAJO, persona);
 
-        when(controlService.findByPeriodoOpcional(ANHO, MES)).thenReturn(Optional.of(control));
-        when(legajoControlService.findAllLiquidadoByPeriodo(ANHO, MES)).thenReturn(List.of(legajo));
-        when(itemService.getItemsByPeriodo(ANHO, MES)).thenReturn(itemsNormales());
-        when(novedadService.findAllByCodigo(18, ANHO, MES)).thenReturn(List.of());
+        when(controlCrossSlice.porPeriodoSijp(ANHO, MES)).thenReturn(Optional.of(control));
+        when(legajoControlCrossSlice.liquidadosSijp(ANHO, MES)).thenReturn(List.of(legajo));
+        when(itemGateway.porPeriodo(ANHO, MES)).thenReturn(itemsNormales());
+        when(novedadGateway.porCodigo(18, ANHO, MES)).thenReturn(List.of());
     }
 
     @Test
@@ -102,7 +102,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void corrigeLosDiasTrabajadosConLaNovedad18() {
-        when(novedadService.findAllByCodigo(18, ANHO, MES)).thenReturn(List.of(novedad(new BigDecimal("2"))));
+        when(novedadGateway.porCodigo(18, ANHO, MES)).thenReturn(List.of(novedad(new BigDecimal("2"))));
 
         ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.NORMAL);
 
@@ -128,7 +128,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void aplicaLosAjustesEtecAlLegajoConJubilacionSecundaria() {
-        when(itemService.getItemsByPeriodo(ANHO, MES)).thenReturn(itemsConJubilacionSecundaria());
+        when(itemGateway.porPeriodo(ANHO, MES)).thenReturn(itemsConJubilacionSecundaria());
 
         ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.ETEC);
 
@@ -154,7 +154,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void enEtecConCodigo29SinJubilacionSecundariaMantieneElTipoDeEmpleadoNormal() {
-        when(itemService.getItemsByPeriodo(ANHO, MES)).thenReturn(List.of(
+        when(itemGateway.porPeriodo(ANHO, MES)).thenReturn(List.of(
                 item(96, "100000"), item(97, "10000"), item(3, "8000"), item(51, "2000"), item(29, "5000")));
 
         ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.ETEC);
@@ -166,15 +166,14 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void aplicaElCoeficienteDeUnComaCincoEnDiciembre() {
-        ControlEntity diciembre = control(2026, 12);
-        diciembre.setMaximo1sijp(new BigDecimal("1000000"));
-        diciembre.setMaximo4sijp(new BigDecimal("100000"));
-        diciembre.setMaximo5sijp(new BigDecimal("1000000"));
-        when(controlService.findByPeriodoOpcional(2026, 12)).thenReturn(Optional.of(diciembre));
-        when(legajoControlService.findAllLiquidadoByPeriodo(2026, 12)).thenReturn(List.of(legajo));
-        when(itemService.getItemsByPeriodo(2026, 12)).thenReturn(List.of(
+        ControlSijpView diciembre = new ControlSijpView(
+                OffsetDateTime.of(2026, 12, 28, 0, 0, 0, 0, ZoneOffset.UTC),
+                new BigDecimal("1000000"), new BigDecimal("100000"), new BigDecimal("1000000"), BigDecimal.ZERO);
+        when(controlCrossSlice.porPeriodoSijp(2026, 12)).thenReturn(Optional.of(diciembre));
+        when(legajoControlCrossSlice.liquidadosSijp(2026, 12)).thenReturn(List.of(legajo));
+        when(itemGateway.porPeriodo(2026, 12)).thenReturn(List.of(
                 item(96, "200000"), item(97, "0"), item(3, "0"), item(51, "0")));
-        when(novedadService.findAllByCodigo(18, 2026, 12)).thenReturn(List.of());
+        when(novedadGateway.porCodigo(18, 2026, 12)).thenReturn(List.of());
 
         ArchivoSijp archivo = useCase.generar(2026, 12, VarianteSijp.NORMAL);
 
@@ -183,7 +182,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void fallaSiElPeriodoNoTieneControl() {
-        when(controlService.findByPeriodoOpcional(ANHO, MES)).thenReturn(Optional.empty());
+        when(controlCrossSlice.porPeriodoSijp(ANHO, MES)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.generar(ANHO, MES, VarianteSijp.NORMAL))
                 .isInstanceOf(SijpSinControlException.class)
@@ -192,7 +191,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void fallaSiNoHayLegajosLiquidados() {
-        when(legajoControlService.findAllLiquidadoByPeriodo(ANHO, MES)).thenReturn(List.of());
+        when(legajoControlCrossSlice.liquidadosSijp(ANHO, MES)).thenReturn(List.of());
 
         assertThatThrownBy(() -> useCase.generar(ANHO, MES, VarianteSijp.NORMAL))
                 .isInstanceOf(SijpException.class)
@@ -201,7 +200,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void fallaSiUnLegajoNoTieneCuilValido() {
-        persona.setCuil("123");
+        conPersona(persona("123"));
 
         assertThatThrownBy(() -> useCase.generar(ANHO, MES, VarianteSijp.NORMAL))
                 .isInstanceOf(SijpException.class)
@@ -211,7 +210,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void fallaSiUnLegajoNoTienePersona() {
-        legajo.setPersona(null);
+        conPersona(null);
 
         assertThatThrownBy(() -> useCase.generar(ANHO, MES, VarianteSijp.NORMAL))
                 .isInstanceOf(SijpException.class)
@@ -221,7 +220,7 @@ class GenerarArchivoSijpUseCaseImplTest {
 
     @Test
     void normalizaElCuilConSeparadores() {
-        persona.setCuil("20-12345678-9");
+        conPersona(persona("20-12345678-9"));
 
         ArchivoSijp archivo = useCase.generar(ANHO, MES, VarianteSijp.NORMAL);
 
@@ -238,6 +237,12 @@ class GenerarArchivoSijpUseCaseImplTest {
                 .hasMessageContaining("Mes inválido");
     }
 
+    private void conPersona(PersonaFiscalSijpView nuevaPersona) {
+        persona = nuevaPersona;
+        legajo = new LegajoControlSijpView(LEGAJO, persona);
+        when(legajoControlCrossSlice.liquidadosSijp(ANHO, MES)).thenReturn(List.of(legajo));
+    }
+
     private String linea(ArchivoSijp archivo) {
         return new String(archivo.getContenido(), SijpLayout.CHARSET_ANSI).split("\r\n")[0];
     }
@@ -246,73 +251,30 @@ class GenerarArchivoSijpUseCaseImplTest {
         return linea.substring(posicion - 1, posicion - 1 + largo);
     }
 
-    private ControlEntity control(Integer anho, Integer mes) {
-        ControlEntity control = new ControlEntity();
-        control.setAnho(anho);
-        control.setMes(mes);
-        control.setFechaHasta(OffsetDateTime.of(anho, mes, 28, 0, 0, 0, 0, ZoneOffset.UTC));
-        control.setMaximo1sijp(new BigDecimal("1000000"));
-        control.setMaximo2sijp(new BigDecimal("1000000"));
-        control.setMaximo3sijp(new BigDecimal("1000000"));
-        control.setMaximo4sijp(new BigDecimal("1000000"));
-        control.setMaximo5sijp(new BigDecimal("1000000"));
-        control.setMinimoAporte(BigDecimal.ZERO);
-        return control;
+    private ControlSijpView control(Integer anho, Integer mes) {
+        return new ControlSijpView(
+                OffsetDateTime.of(anho, mes, 28, 0, 0, 0, 0, ZoneOffset.UTC),
+                new BigDecimal("1000000"), new BigDecimal("1000000"), new BigDecimal("1000000"), BigDecimal.ZERO);
     }
 
-    private PersonaEntity persona() {
-        return PersonaEntity.builder()
-                .legajoId(LEGAJO)
-                .apellido("PEREZ")
-                .nombre("JUAN")
-                .cuil(CUIL)
-                .estado(0)
-                .estadoAfip(1)
-                .situacionAfip(1)
-                .actividadAfip(1)
-                .localidadAfip(1)
-                .modeloContratacionAfip(1)
-                .obraSocial(0L)
-                .build();
+    private PersonaFiscalSijpView persona(String cuil) {
+        return new PersonaFiscalSijpView(LEGAJO, cuil, "PEREZ", "JUAN", 0, 1, 1, 1, 1, 1, 0L);
     }
 
-    private LegajoControlEntity legajo(PersonaEntity persona) {
-        LegajoControlEntity legajo = new LegajoControlEntity();
-        legajo.setLegajoId(LEGAJO);
-        legajo.setAnho(ANHO);
-        legajo.setMes(MES);
-        legajo.setLiquidado((byte) 1);
-        legajo.setPersona(persona);
-        return legajo;
-    }
-
-    private List<Item> itemsNormales() {
+    private List<ItemLiquidacionView> itemsNormales() {
         return List.of(item(96, "100000"), item(97, "10000"), item(3, "8000"), item(51, "2000"));
     }
 
-    private List<Item> itemsConJubilacionSecundaria() {
+    private List<ItemLiquidacionView> itemsConJubilacionSecundaria() {
         return List.of(item(96, "100000"), item(97, "10000"), item(3, "8000"), item(51, "2000"),
                 item(70, "2000"));
     }
 
-    private Item item(int codigoId, String importe) {
-        return Item.builder()
-                .legajoId(LEGAJO)
-                .anho(ANHO)
-                .mes(MES)
-                .codigoId(codigoId)
-                .importe(new BigDecimal(importe))
-                .build();
+    private ItemLiquidacionView item(int codigoId, String importe) {
+        return new ItemLiquidacionView(LEGAJO, ANHO, MES, codigoId, null, new BigDecimal(importe));
     }
 
-    private Novedad novedad(BigDecimal importe) {
-        return Novedad.builder()
-                .legajoId(LEGAJO)
-                .anho(ANHO)
-                .mes(MES)
-                .codigoId(18)
-                .importe(importe)
-                .build();
+    private NovedadFiscalView novedad(BigDecimal importe) {
+        return new NovedadFiscalView(LEGAJO, null, importe);
     }
-
 }
