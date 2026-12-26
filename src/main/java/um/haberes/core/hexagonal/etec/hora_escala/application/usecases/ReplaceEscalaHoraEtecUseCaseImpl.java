@@ -11,14 +11,14 @@ import org.springframework.stereotype.Component;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.etec.control_etec.domain.ports.out.ControlEtecRepository;
 import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecException;
 import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecPeriodoException;
+import um.haberes.core.hexagonal.etec.hora_escala.domain.model.CategoriaEscalaHoraEtec;
 import um.haberes.core.hexagonal.etec.hora_escala.domain.model.EscalaHoraEtec;
 import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.in.ReplaceEscalaHoraEtecUseCase;
+import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.out.CategoriaEscalaHoraGateway;
 import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.out.EscalaHoraEtecRepository;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.out.EtecControlEscalaGateway;
 
 /**
  * Reemplaza la escala de horas del período. Valida todos los tramos antes de borrar para no
@@ -31,17 +31,16 @@ import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.Catego
 @RequiredArgsConstructor
 public class ReplaceEscalaHoraEtecUseCaseImpl implements ReplaceEscalaHoraEtecUseCase {
 
-    private final ControlEtecRepository controlEtecRepository;
+    private final EtecControlEscalaGateway controlEscalaGateway;
 
     private final EscalaHoraEtecRepository repository;
 
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaEscalaHoraGateway categoriaGateway;
 
     @Transactional
     @Override
     public List<EscalaHoraEtec> reemplazar(Integer anho, Integer mes, List<EscalaHoraEtec> tramos) {
-        Long controlEtecId = controlEtecRepository.findByPeriodo(anho, mes)
-                .map(control -> control.getControlEtecId())
+        Long controlEtecId = controlEscalaGateway.controlEtecIdPorPeriodo(anho, mes)
                 .orElseThrow(() -> new EscalaHoraEtecPeriodoException(anho, mes));
 
         List<EscalaHoraEtec> normalizados = validar(controlEtecId, tramos);
@@ -75,7 +74,7 @@ public class ReplaceEscalaHoraEtecUseCaseImpl implements ReplaceEscalaHoraEtecUs
     }
 
     private String validarTramos(List<EscalaHoraEtec> tramos) {
-        Map<Integer, Categoria> categorias = new HashMap<>();
+        Map<Integer, CategoriaEscalaHoraEtec> categorias = new HashMap<>();
         for (EscalaHoraEtec tramo : tramos) {
             if (tramo == null || tramo.getHorasDesde() == null || tramo.getHorasHasta() == null) {
                 return "Cada tramo debe indicar las horas desde y hasta";
@@ -83,8 +82,8 @@ public class ReplaceEscalaHoraEtecUseCaseImpl implements ReplaceEscalaHoraEtecUs
             if (tramo.getCategoriaId() == null) {
                 return "Cada tramo debe indicar la categoría que liquida sus horas";
             }
-            Categoria categoria = categorias.computeIfAbsent(tramo.getCategoriaId(),
-                    categoriaId -> categoriaRepository.findByCategoriaId(categoriaId).orElse(null));
+            CategoriaEscalaHoraEtec categoria = categorias.computeIfAbsent(tramo.getCategoriaId(),
+                    categoriaId -> categoriaGateway.porId(categoriaId).orElse(null));
             if (categoria == null) {
                 return "La categoría " + tramo.getCategoriaId() + " no existe";
             }

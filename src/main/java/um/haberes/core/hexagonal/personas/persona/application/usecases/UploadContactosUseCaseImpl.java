@@ -36,7 +36,7 @@ public class UploadContactosUseCaseImpl implements UploadContactosUseCase {
             if (fila.getLegajoId() == null || fila.getLegajoId() <= 0) {
                 continue;
             }
-            ContactoMail contacto = contactoRepository.findByLegajoId(fila.getLegajoId())
+            ContactoMail contacto = contactoRepository.findMailByLegajoId(fila.getLegajoId())
                     .orElseGet(() -> ContactoMail.builder().legajoId(fila.getLegajoId()).build());
             boolean actualizado = false;
             if (fila.getMailPersonal() != null && mailValidator.isValid(fila.getMailPersonal())) {

@@ -17,13 +17,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import um.haberes.core.hexagonal.cursos.curso.application.service.CursoService;
 import um.haberes.core.hexagonal.cursos.curso.domain.model.Curso;
+import um.haberes.core.hexagonal.cursos.curso.domain.model.FacultadResumen;
+import um.haberes.core.hexagonal.cursos.curso.domain.model.GeograficaResumen;
 import um.haberes.core.hexagonal.cursos.curso.infrastructure.web.controller.CursoController;
 import um.haberes.core.hexagonal.cursos.curso.infrastructure.web.dto.CursoRequest;
 import um.haberes.core.hexagonal.cursos.curso.infrastructure.web.mapper.CursoDtoMapper;
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
-import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
-import um.haberes.core.hexagonal.geografica.domain.model.Geografica;
-import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -53,8 +51,7 @@ class CursoControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new CursoController(service,
-                new CursoDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper()));
+        controller = new CursoController(service, new CursoDtoMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -74,8 +71,8 @@ class CursoControllerTest {
         return curso;
     }
 
-    private Facultad sampleFacultad() {
-        return Facultad.builder()
+    private FacultadResumen sampleFacultad() {
+        return FacultadResumen.builder()
                 .facultadId(2)
                 .nombre("Facultad 2")
                 .reducido("F2")
@@ -87,8 +84,8 @@ class CursoControllerTest {
                 .build();
     }
 
-    private Geografica sampleGeografica() {
-        return Geografica.builder()
+    private GeograficaResumen sampleGeografica() {
+        return GeograficaResumen.builder()
                 .geograficaId(3)
                 .nombre("Sede 3")
                 .reducido("S3")

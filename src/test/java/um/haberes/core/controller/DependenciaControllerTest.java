@@ -10,12 +10,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import um.haberes.core.hexagonal.facultad.domain.model.Facultad;
 import um.haberes.core.hexagonal.facultad.infrastructure.web.mapper.FacultadDtoMapper;
-import um.haberes.core.hexagonal.geografica.domain.model.Geografica;
 import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
 import um.haberes.core.hexagonal.personas.dependencia.application.service.DependenciaService;
 import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
+import um.haberes.core.hexagonal.personas.dependencia.domain.model.FacultadResumen;
+import um.haberes.core.hexagonal.personas.dependencia.domain.model.GeograficaResumen;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.controller.DependenciaController;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.dto.DependenciaResponse;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
@@ -42,8 +42,7 @@ class DependenciaControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new DependenciaController(service,
-                new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper()));
+        controller = new DependenciaController(service, new DependenciaDtoMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -75,10 +74,10 @@ class DependenciaControllerTest {
     @Test
     void toResponse_includesNestedFacultadAndGeograficaForLegacyClients() {
         Dependencia dependencia = sampleDependencia();
-        dependencia.setFacultad(Facultad.builder().facultadId(2).nombre("Rectorado").reducido("REC").build());
-        dependencia.setGeografica(Geografica.builder().geograficaId(3).nombre("San Rafael").reducido("SR").build());
+        dependencia.setFacultad(FacultadResumen.builder().facultadId(2).nombre("Rectorado").reducido("REC").build());
+        dependencia.setGeografica(GeograficaResumen.builder().geograficaId(3).nombre("San Rafael").reducido("SR").build());
 
-        DependenciaDtoMapper mapper = new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper());
+        DependenciaDtoMapper mapper = new DependenciaDtoMapper();
         DependenciaResponse response = mapper.toResponse(dependencia);
 
         assertNotNull(response.getFacultad());

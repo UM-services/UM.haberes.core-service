@@ -5,10 +5,17 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.etec.asignacion_cargo.domain.model.EtecAsignacionCargo;
 import um.haberes.core.hexagonal.etec.asignacion_cargo.infrastructure.persistence.entity.EtecAsignacionCargoEntity;
+import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.in.GetCategoriaByCategoriaIdUseCase;
+import um.haberes.core.hexagonal.personas.dependencia.domain.ports.in.GetDependenciaByIdUseCase;
+import um.haberes.core.hexagonal.personas.persona.domain.ports.in.GetPersonaByLegajoUseCase;
 
 @Component
 @RequiredArgsConstructor
 public class EtecAsignacionCargoMapper {
+
+    private final GetPersonaByLegajoUseCase personaUseCase;
+    private final GetDependenciaByIdUseCase dependenciaUseCase;
+    private final GetCategoriaByCategoriaIdUseCase categoriaUseCase;
 
     public EtecAsignacionCargoEntity toEntity(EtecAsignacionCargo domain) {
         if (domain == null) {
@@ -31,6 +38,12 @@ public class EtecAsignacionCargoMapper {
         if (entity == null) {
             return null;
         }
+        var persona = entity.getLegajoId() == null ? null
+                : personaUseCase.getPersonaByLegajo(entity.getLegajoId()).orElse(null);
+        var dependencia = entity.getDependenciaId() == null ? null
+                : dependenciaUseCase.getDependenciaById(entity.getDependenciaId()).orElse(null);
+        var categoria = entity.getCategoriaId() == null ? null
+                : categoriaUseCase.getCategoriaByCategoriaId(entity.getCategoriaId()).orElse(null);
         EtecAsignacionCargo.EtecAsignacionCargoBuilder builder = EtecAsignacionCargo.builder()
                 .asignacionCargoId(entity.getAsignacionCargoId())
                 .legajoId(entity.getLegajoId())
@@ -41,15 +54,15 @@ public class EtecAsignacionCargoMapper {
                 .fechaAlta(entity.getFechaAlta())
                 .fechaBaja(entity.getFechaBaja())
                 .observaciones(entity.getObservaciones());
-        if (entity.getCategoria() != null) {
-            builder.categoriaNombre(entity.getCategoria().getNombre());
+        if (categoria != null) {
+            builder.categoriaNombre(categoria.getNombre());
         }
-        if (entity.getDependencia() != null) {
-            builder.dependenciaNombre(entity.getDependencia().getNombre());
+        if (dependencia != null) {
+            builder.dependenciaNombre(dependencia.getNombre());
         }
-        if (entity.getPersona() != null) {
-            builder.personaApellido(entity.getPersona().getApellido());
-            builder.personaNombre(entity.getPersona().getNombre());
+        if (persona != null) {
+            builder.personaApellido(persona.getApellido());
+            builder.personaNombre(persona.getNombre());
         }
         return builder.build();
     }

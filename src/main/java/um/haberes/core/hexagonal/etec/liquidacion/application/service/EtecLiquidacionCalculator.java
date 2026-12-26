@@ -8,9 +8,11 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
-import um.haberes.core.hexagonal.etec.control_etec.domain.model.ControlEtec;
+import java.util.Set;
 import um.haberes.core.hexagonal.etec.liquidacion.domain.model.AcumuladorEtec;
+import um.haberes.core.hexagonal.etec.liquidacion.domain.ports.in.EtecLiquidacionCalculatorUseCase;
 import um.haberes.core.hexagonal.etec.liquidacion.domain.model.AcumuladorEtecCargo;
+import um.haberes.core.hexagonal.etec.liquidacion.domain.model.ControlEtecCalculo;
 
 /**
  * Calcula los conceptos propios de la liquidación ETEC. Sólo devuelve los códigos con importe
@@ -46,7 +48,7 @@ import um.haberes.core.hexagonal.etec.liquidacion.domain.model.AcumuladorEtecCar
  * </ul>
  */
 @Component
-public class EtecLiquidacionCalculator {
+public class EtecLiquidacionCalculator implements EtecLiquidacionCalculatorUseCase {
 
     public static final int CODIGO_PRESENTISMO_ETEC = 985;
 
@@ -75,7 +77,8 @@ public class EtecLiquidacionCalculator {
             CODIGO_ARRAIGO_ETEC,
             CODIGO_ADICIONAL_DIRECTIVO_ETEC);
 
-    public Map<Integer, BigDecimal> calcular(AcumuladorEtec acumulado, ControlEtec control) {
+    @Override
+    public Map<Integer, BigDecimal> calcular(AcumuladorEtec acumulado, ControlEtecCalculo control) {
         if (control == null || acumulado == null || !acumulado.hayCargos()) {
             return Map.of();
         }
@@ -113,7 +116,7 @@ public class EtecLiquidacionCalculator {
      * Piso del cargo por puntos: se compara sólo contra la base de los cargos por puntos. Si el
      * legajo sólo tiene cargo por horas no hay garantía por este origen.
      */
-    private BigDecimal garantiaPuntos(AcumuladorEtec acumulado, ControlEtec control) {
+    private BigDecimal garantiaPuntos(AcumuladorEtec acumulado, ControlEtecCalculo control) {
         if (!acumulado.getPuntos().hayCargos()) {
             return BigDecimal.ZERO;
         }
@@ -141,7 +144,7 @@ public class EtecLiquidacionCalculator {
      * prorratea hacia abajo con {@code garantía / 18 × horas}. Desde 18 horas se usa el piso
      * completo, sin prorratear hacia arriba.
      */
-    private BigDecimal garantiaHoras(AcumuladorEtec acumulado, ControlEtec control) {
+    private BigDecimal garantiaHoras(AcumuladorEtec acumulado, ControlEtecCalculo control) {
         if (!acumulado.getHoras().hayCargos()) {
             return BigDecimal.ZERO;
         }
@@ -172,5 +175,18 @@ public class EtecLiquidacionCalculator {
 
     private BigDecimal valor(BigDecimal importe) {
         return importe == null ? BigDecimal.ZERO : importe;
+    }
+
+    @Override
+    public Map<Integer, BigDecimal> calcularYValidar(AcumuladorEtec acumulado, ControlEtecCalculo control,
+            Set<Integer> codigosDisponibles) {
+        Map<Integer, BigDecimal> conceptos = calcular(acumulado, control);
+        ConceptosEtecValidator.validar(conceptos, codigosDisponibles);
+        return conceptos;
+    }
+
+    @Override
+    public List<Integer> codigosEtec() {
+        return CODIGOS_ETEC;
     }
 }

@@ -12,14 +12,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import um.haberes.core.hexagonal.liquidaciones.legajo_banco.infrastructure.persistence.entity.LegajoBancoEntity;
+import um.haberes.core.hexagonal.liquidaciones.legajo_banco.infrastructure.persistence.repository.JpaLegajoBancoRepository;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.entity.LiquidacionEntity;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.repository.JpaLiquidacionRepository;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.repository.JpaPersonaRepository;
-import um.haberes.core.model.AfipSituacionEntity;
-import um.haberes.core.model.LegajoBancoEntity;
-import um.haberes.core.repository.JpaAfipSituacionRepository;
-import um.haberes.core.repository.JpaLegajoBancoRepository;
+import um.haberes.core.hexagonal.liquidaciones.afip.infrastructure.persistence.entity.AfipSituacionEntity;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.LegajoBancoView;
+import um.haberes.core.hexagonal.liquidaciones.afip.infrastructure.persistence.repository.JpaAfipSituacionRepository;
 
 @SpringBootTest
 @Transactional
@@ -83,10 +84,10 @@ class PrepararAcreditacionesCbuIntegrationTest {
         legajoBancoRepository.saveAndFlush(anterior);
         entityManager.clear();
 
-        List<LegajoBancoEntity> copia = prepararAcreditacionesUseCase.verificarCbu(LEGAJO_ID, 2026, 12);
+        List<LegajoBancoView> copia = prepararAcreditacionesUseCase.verificarCbu(LEGAJO_ID, 2026, 12);
 
         assertThat(copia).hasSize(1);
-        LegajoBancoEntity fila = copia.get(0);
+        LegajoBancoView fila = copia.get(0);
         assertThat(fila.getPersona()).isNotNull();
         assertThat(fila.getPersona().getLegajoId()).isEqualTo(LEGAJO_ID);
         assertThat(fila.getPersona().getApellido()).isEqualTo("APELLIDO");

@@ -2,14 +2,11 @@ package um.haberes.core.hexagonal.liquidaciones.individual.domain.model;
 
 import java.util.List;
 
-import um.haberes.core.hexagonal.crossslice.antiguedad.model.AntiguedadView;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.cargos_clase.model.CargoConClaseView;
-import um.haberes.core.hexagonal.crossslice.control.model.ControlView;
-import um.haberes.core.hexagonal.crossslice.item.model.ItemView;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AntiguedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.CargoConClaseView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ControlView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
 
 /**
  * Ficha agregada de un legajo en un período.

@@ -20,16 +20,17 @@ import um.haberes.core.hexagonal.geografica.domain.model.Geografica;
 import um.haberes.core.hexagonal.geografica.infrastructure.web.mapper.GeograficaDtoMapper;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.exception.LiquidacionException;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.DependenciaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.FacultadLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.GeograficaLiquidacion;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.LiquidacionPeriodoForward;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.PersonaLiquidacion;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.controller.LiquidacionController;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.LiquidacionPeriodoResponse;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.LiquidacionRequest;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.dto.LiquidacionResponse;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.web.mapper.LiquidacionDtoMapper;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
-import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
 
 import java.math.BigDecimal;
@@ -191,18 +192,16 @@ class LiquidacionControllerTest {
     @Test
     void toResponse_includesNestedPersonaAndDependenciaForLegacyClients() {
         Liquidacion liquidacion = sampleLiquidacion();
-        liquidacion.setPersona(Persona.builder().legajoId(100L).apellido("Perez").nombre("Juan").build());
-        liquidacion.setDependencia(Dependencia.builder()
+        liquidacion.setPersona(PersonaLiquidacion.builder().legajoId(100L).apellido("Perez").nombre("Juan").build());
+        liquidacion.setDependencia(DependenciaLiquidacion.builder()
                 .dependenciaId(7)
                 .nombre("Secretaría Académica")
                 .acronimo("SEA")
-                .facultad(Facultad.builder().facultadId(2).nombre("Rectorado").build())
-                .geografica(Geografica.builder().geograficaId(3).nombre("San Rafael").build())
+                .facultad(FacultadLiquidacion.builder().facultadId(2).nombre("Rectorado").build())
+                .geografica(GeograficaLiquidacion.builder().geograficaId(3).nombre("San Rafael").build())
                 .build());
 
-        LiquidacionDtoMapper mapper = new LiquidacionDtoMapper(
-                new PersonaDtoMapper(new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper())),
-                new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper()));
+        LiquidacionDtoMapper mapper = new LiquidacionDtoMapper();
         LiquidacionResponse response = mapper.toResponse(liquidacion);
 
         assertNotNull(response.getPersona());

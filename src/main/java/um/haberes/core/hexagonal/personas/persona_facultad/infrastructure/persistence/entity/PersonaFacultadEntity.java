@@ -4,8 +4,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
@@ -15,8 +13,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import um.haberes.core.hexagonal.facultad.infrastructure.persistence.entity.FacultadEntity;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.model.AuditableEntity;
 
 @Entity
@@ -37,12 +33,4 @@ public class PersonaFacultadEntity extends AuditableEntity {
     private Long legajoId;
 
     private Integer facultadId;
-
-    @OneToOne
-    @JoinColumn(name = "legajoId", insertable = false, updatable = false)
-    private PersonaEntity persona;
-
-    @OneToOne
-    @JoinColumn(name = "facultadId", insertable = false, updatable = false)
-    private FacultadEntity facultad;
 }

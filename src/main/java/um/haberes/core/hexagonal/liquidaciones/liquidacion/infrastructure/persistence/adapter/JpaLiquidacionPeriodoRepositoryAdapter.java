@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.LiquidacionPeriodoForward;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.ports.out.LiquidacionPeriodoRepository;
-import um.haberes.core.model.view.LiquidacionPeriodo;
-import um.haberes.core.repository.view.JpaLiquidacionPeriodoRepository;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.entity.LiquidacionPeriodoEntity;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.repository.JpaLiquidacionPeriodoRepository;
 
 @Component
 @RequiredArgsConstructor
@@ -27,7 +27,7 @@ public class JpaLiquidacionPeriodoRepositoryAdapter implements LiquidacionPeriod
                 .collect(Collectors.toList());
     }
 
-    private LiquidacionPeriodoForward toDomain(LiquidacionPeriodo view) {
+    private LiquidacionPeriodoForward toDomain(LiquidacionPeriodoEntity view) {
         if (view == null) {
             return null;
         }

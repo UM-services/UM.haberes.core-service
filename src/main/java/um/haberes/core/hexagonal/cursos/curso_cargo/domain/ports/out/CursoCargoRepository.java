@@ -21,6 +21,8 @@ public interface CursoCargoRepository {
 
     List<CursoCargo> findAllByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes);
 
+    List<CursoCargo> findAllByLegajoIdInAndAnhoAndMes(List<Long> legajoIds, Integer anho, Integer mes);
+
     List<CursoCargo> findAllByLegajoIdAndAnhoAndMesAndCursoNivelId(Long legajoId, Integer anho, Integer mes,
             Integer nivelId);
 

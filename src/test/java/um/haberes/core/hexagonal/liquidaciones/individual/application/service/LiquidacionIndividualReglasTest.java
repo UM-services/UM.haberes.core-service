@@ -4,24 +4,28 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargos_clase.CargoClaseCrossSlice;
-import um.haberes.core.hexagonal.crossslice.control.ControlCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
-import um.haberes.core.hexagonal.crossslice.persona.PersonaCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.reglas.application.service.ReglasElegibilidadLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.model.LiquidacionReglasView;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.model.PersonaReglasView;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.ports.out.CargosActivosReglasGateway;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.ports.out.CargosClaseReglasGateway;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.ports.out.ControlPeriodoReglasGateway;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.ports.out.LiquidacionAnteriorReglasGateway;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.ports.out.NovedadesReglasGateway;
+import um.haberes.core.hexagonal.liquidaciones.reglas.domain.ports.out.PersonaElegibilidadReglasGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.AccionesLiquidacionIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResultadoProcesoIndividual;
+import um.haberes.core.hexagonal.liquidaciones.individual.infrastructure.adapter.ReglasIndividualGatewayAdapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
@@ -38,25 +42,36 @@ class LiquidacionIndividualReglasTest {
     private static final Integer MES = 11;
 
     @Mock
-    private LiquidacionCrossSlice liquidacionCrossSlice;
+    private LiquidacionAnteriorReglasGateway liquidacionAnteriorGateway;
 
     @Mock
-    private ControlCrossSlice controlCrossSlice;
+    private ControlPeriodoReglasGateway controlPeriodoGateway;
 
     @Mock
-    private PersonaCrossSlice personaCrossSlice;
+    private PersonaElegibilidadReglasGateway personaGateway;
 
     @Mock
-    private CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private CargosActivosReglasGateway cargosActivosGateway;
 
     @Mock
-    private CargoClaseCrossSlice cargoClaseCrossSlice;
+    private CargosClaseReglasGateway cargosClaseGateway;
 
     @Mock
-    private NovedadCrossSlice novedadCrossSlice;
+    private NovedadesReglasGateway novedadesGateway;
 
-    @InjectMocks
+    @Mock
+    private NovedadGateway novedadGateway;
+
     private LiquidacionIndividualReglas reglas;
+
+    @BeforeEach
+    void setUp() {
+        ReglasElegibilidadLiquidacion reglasCompartidas = new ReglasElegibilidadLiquidacion(
+                liquidacionAnteriorGateway, controlPeriodoGateway, personaGateway, cargosActivosGateway,
+                cargosClaseGateway, novedadesGateway);
+        reglas = new LiquidacionIndividualReglas(
+                new ReglasIndividualGatewayAdapter(reglasCompartidas), novedadGateway);
+    }
 
     @Test
     void accionesSinLiquidacionNiControlNoHabilitanProcesos() {
@@ -100,26 +115,26 @@ class LiquidacionIndividualReglasTest {
 
     @Test
     void personaInexistenteNoEsLiquidable() {
-        when(personaCrossSlice.porLegajo(LEGAJO)).thenReturn(Optional.empty());
+        when(personaGateway.porLegajo(LEGAJO)).thenReturn(Optional.empty());
 
         ResultadoProcesoIndividual resultado = reglas.validarPersona(LEGAJO, ANHO, MES).orElseThrow();
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.PERSONA_INEXISTENTE);
-        verify(liquidacionCrossSlice, never()).porPeriodoAnterior(LEGAJO, ANHO, MES);
+        verify(liquidacionAnteriorGateway, never()).porPeriodoAnterior(LEGAJO, ANHO, MES);
     }
 
     @Test
     void personaActivaYLiquidaEsLiquidable() {
-        when(personaCrossSlice.porLegajo(LEGAJO)).thenReturn(Optional.of(persona(1, "S")));
+        when(personaGateway.porLegajo(LEGAJO)).thenReturn(Optional.of(new PersonaReglasView(1, "S")));
 
         assertThat(reglas.validarPersona(LEGAJO, ANHO, MES)).isEmpty();
     }
 
     @Test
     void personaEnBajaConLiquidacionAnteriorActivaNoEsLiquidable() {
-        when(personaCrossSlice.porLegajo(LEGAJO)).thenReturn(Optional.of(persona(9, "N")));
-        when(liquidacionCrossSlice.porPeriodoAnterior(LEGAJO, ANHO, MES))
-                .thenReturn(Optional.of(liquidacion((byte) 0, 1, "S")));
+        when(personaGateway.porLegajo(LEGAJO)).thenReturn(Optional.of(new PersonaReglasView(9, "N")));
+        when(liquidacionAnteriorGateway.porPeriodoAnterior(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(new LiquidacionReglasView(1, "S")));
 
         ResultadoProcesoIndividual resultado = reglas.validarPersona(LEGAJO, ANHO, MES).orElseThrow();
 
@@ -128,37 +143,37 @@ class LiquidacionIndividualReglasTest {
 
     @Test
     void personaNoLiquidableConAnteriorEnBajaCorrigeElDato() {
-        when(personaCrossSlice.porLegajo(LEGAJO)).thenReturn(Optional.of(persona(9, "S")));
-        when(liquidacionCrossSlice.porPeriodoAnterior(LEGAJO, ANHO, MES))
-                .thenReturn(Optional.of(liquidacion((byte) 0, 9, "S")));
+        when(personaGateway.porLegajo(LEGAJO)).thenReturn(Optional.of(new PersonaReglasView(9, "S")));
+        when(liquidacionAnteriorGateway.porPeriodoAnterior(LEGAJO, ANHO, MES))
+                .thenReturn(Optional.of(new LiquidacionReglasView(9, "S")));
 
         ResultadoProcesoIndividual resultado = reglas.validarPersona(LEGAJO, ANHO, MES).orElseThrow();
 
         assertThat(resultado.resultado()).isEqualTo(EstadoProcesoIndividual.PERSONA_NO_LIQUIDABLE);
-        verify(personaCrossSlice).marcarNoLiquida(LEGAJO);
+        verify(personaGateway).marcarNoLiquida(LEGAJO);
     }
 
     @Test
     void periodoConNovedadEspecialEsLiquidableSinConsultarCargos() {
         boolean liquidable = reglas.periodoLiquidable(LEGAJO, ANHO, MES,
-                List.of(novedad(3)));
+                List.of(3));
 
         assertThat(liquidable).isTrue();
-        verify(cargoLiquidacionCrossSlice, never()).tieneCargosActivos(LEGAJO, ANHO, MES);
+        verify(cargosActivosGateway, never()).tieneCargosActivos(LEGAJO, ANHO, MES);
     }
 
     @Test
     void periodoSinCargosNiNovedadesEspecialesNoEsLiquidable() {
-        when(cargoLiquidacionCrossSlice.tieneCargosActivos(LEGAJO, ANHO, MES)).thenReturn(false);
-        when(cargoClaseCrossSlice.tieneCargos(LEGAJO, ANHO, MES)).thenReturn(false);
+        when(cargosActivosGateway.tieneCargosActivos(LEGAJO, ANHO, MES)).thenReturn(false);
+        when(cargosClaseGateway.tieneCargosConClase(LEGAJO, ANHO, MES)).thenReturn(false);
 
-        assertThat(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of(novedad(16)))).isFalse();
+        assertThat(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of(16))).isFalse();
     }
 
     @Test
     void periodoConCargosConClaseEsLiquidable() {
-        when(cargoLiquidacionCrossSlice.tieneCargosActivos(LEGAJO, ANHO, MES)).thenReturn(false);
-        when(cargoClaseCrossSlice.tieneCargos(LEGAJO, ANHO, MES)).thenReturn(true);
+        when(cargosActivosGateway.tieneCargosActivos(LEGAJO, ANHO, MES)).thenReturn(false);
+        when(cargosClaseGateway.tieneCargosConClase(LEGAJO, ANHO, MES)).thenReturn(true);
 
         assertThat(reglas.periodoLiquidable(LEGAJO, ANHO, MES, List.of())).isTrue();
     }
@@ -166,13 +181,5 @@ class LiquidacionIndividualReglasTest {
     private LiquidacionView liquidacion(byte bloqueado, int estado, String liquida) {
         return new LiquidacionView(1L, 1001L, ANHO, MES, bloqueado, estado, liquida, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, null, null, 7, "B");
-    }
-
-    private PersonaView persona(int estado, String liquida) {
-        return new PersonaView(LEGAJO, BigDecimal.TEN, "PEREZ", "ANA", estado, liquida, 7, "B");
-    }
-
-    private NovedadView novedad(int codigoId) {
-        return new NovedadView(1L, codigoId, "CODIGO " + codigoId, BigDecimal.ZERO, "", null, null);
     }
 }

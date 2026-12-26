@@ -8,4 +8,7 @@ public interface FindLegajoCodigoImputacionesByLegajoAndCodigosUseCase {
 
     List<LegajoCodigoImputacion> findLegajoCodigoImputacionesByLegajoAndCodigos(Long legajoId, Integer anho,
             Integer mes, List<Integer> codigoIds);
+
+    List<LegajoCodigoImputacion> findLegajoCodigoImputacionesByLegajosAndCodigos(List<Long> legajoIds,
+            Integer anho, Integer mes, List<Integer> codigoIds);
 }

@@ -7,9 +7,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import um.haberes.core.hexagonal.cursos.curso.infrastructure.persistence.entity.CursoEntity;
-import um.haberes.core.hexagonal.geografica.infrastructure.persistence.entity.GeograficaEntity;
-import um.haberes.core.hexagonal.personas.persona.infrastructure.persistence.entity.PersonaEntity;
 import um.haberes.core.model.AuditableEntity;
 
 import java.math.BigDecimal;
@@ -41,16 +38,4 @@ public class CursoDesarraigoEntity extends AuditableEntity {
     private BigDecimal importe = BigDecimal.ZERO;
 
     private Integer version = null;
-
-    @OneToOne
-    @JoinColumn(name = "cursoId", insertable = false, updatable = false)
-    private CursoEntity curso = null;
-
-    @OneToOne
-    @JoinColumn(name = "legajoId", insertable = false, updatable = false)
-    private PersonaEntity persona = null;
-
-    @OneToOne
-    @JoinColumn(name = "geograficaId", insertable = false, updatable = false)
-    private GeograficaEntity geografica = null;
 }

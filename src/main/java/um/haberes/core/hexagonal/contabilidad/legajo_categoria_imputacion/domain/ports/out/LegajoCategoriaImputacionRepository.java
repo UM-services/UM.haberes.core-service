@@ -9,6 +9,7 @@ public interface LegajoCategoriaImputacionRepository {
     LegajoCategoriaImputacion create(LegajoCategoriaImputacion legajoCategoriaImputacion);
 
     List<LegajoCategoriaImputacion> findByLegajo(Long legajoId, Integer anho, Integer mes);
+    List<LegajoCategoriaImputacion> findByLegajos(List<Long> legajoIds, Integer anho, Integer mes);
 
     void deleteAllByLegajo(Long legajoId, Integer anho, Integer mes);
 

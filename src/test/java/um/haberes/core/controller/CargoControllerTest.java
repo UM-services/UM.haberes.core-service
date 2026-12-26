@@ -17,11 +17,11 @@ import um.haberes.core.hexagonal.liquidaciones.cargo.application.service.CargoSe
 import um.haberes.core.hexagonal.liquidaciones.cargo.domain.model.Cargo;
 import um.haberes.core.hexagonal.liquidaciones.cargo.infrastructure.web.controller.CargoController;
 import um.haberes.core.hexagonal.liquidaciones.cargo.infrastructure.web.mapper.CargoDtoMapper;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
+import um.haberes.core.hexagonal.liquidaciones.cargo.domain.model.CategoriaResumen;
 import um.haberes.core.hexagonal.liquidaciones.categoria.infrastructure.web.mapper.CategoriaDtoMapper;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
+import um.haberes.core.hexagonal.liquidaciones.cargo.domain.model.DependenciaResumen;
 import um.haberes.core.hexagonal.personas.dependencia.infrastructure.web.mapper.DependenciaDtoMapper;
-import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
+import um.haberes.core.hexagonal.liquidaciones.cargo.domain.model.PersonaResumen;
 import um.haberes.core.hexagonal.personas.persona.infrastructure.web.mapper.PersonaDtoMapper;
 import um.haberes.core.hexagonal.liquidaciones.cargo.application.exception.CargoException;
 
@@ -52,9 +52,7 @@ class CargoControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new CargoController(service, new CargoDtoMapper(
-                new PersonaDtoMapper(new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper())),
-                new DependenciaDtoMapper(new FacultadDtoMapper(), new GeograficaDtoMapper()), new CategoriaDtoMapper()));
+        controller = new CargoController(service, new CargoDtoMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -164,19 +162,19 @@ class CargoControllerTest {
     @Test
     void findByCargoId_includesNestedCategoriaDependenciaAndPersona() throws Exception {
         Cargo cargo = sampleCargo();
-        cargo.setCategoria(Categoria.builder()
+        cargo.setCategoria(CategoriaResumen.builder()
                 .categoriaId(3)
                 .nombre("ADMINISTRATIVO CLASE 5")
                 .basico(new BigDecimal("178219.00"))
                 .noDocente((byte) 1)
                 .liquidaPorHora((byte) 1)
                 .build());
-        cargo.setDependencia(Dependencia.builder()
+        cargo.setDependencia(DependenciaResumen.builder()
                 .dependenciaId(2)
                 .nombre("Sede San Rafael (Rectorado)")
                 .acronimo("SEDE-SR")
                 .build());
-        cargo.setPersona(Persona.builder()
+        cargo.setPersona(PersonaResumen.builder()
                 .legajoId(100L)
                 .apellido("CASTILLO")
                 .nombre("MARICEL CARINA")

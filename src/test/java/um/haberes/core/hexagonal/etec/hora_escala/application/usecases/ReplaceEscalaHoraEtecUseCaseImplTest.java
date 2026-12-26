@@ -17,14 +17,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.etec.control_etec.domain.model.ControlEtec;
-import um.haberes.core.hexagonal.etec.control_etec.domain.ports.out.ControlEtecRepository;
 import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecException;
 import um.haberes.core.hexagonal.etec.hora_escala.application.exception.EscalaHoraEtecPeriodoException;
+import um.haberes.core.hexagonal.etec.hora_escala.domain.model.CategoriaEscalaHoraEtec;
 import um.haberes.core.hexagonal.etec.hora_escala.domain.model.EscalaHoraEtec;
+import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.out.CategoriaEscalaHoraGateway;
 import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.out.EscalaHoraEtecRepository;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.etec.hora_escala.domain.ports.out.EtecControlEscalaGateway;
 
 @ExtendWith(MockitoExtension.class)
 class ReplaceEscalaHoraEtecUseCaseImplTest {
@@ -32,28 +31,27 @@ class ReplaceEscalaHoraEtecUseCaseImplTest {
     private static final Long CONTROL_ID = 50L;
 
     @Mock
-    private ControlEtecRepository controlEtecRepository;
+    private EtecControlEscalaGateway controlEscalaGateway;
 
     @Mock
     private EscalaHoraEtecRepository repository;
 
     @Mock
-    private CategoriaRepository categoriaRepository;
+    private CategoriaEscalaHoraGateway categoriaGateway;
 
     @InjectMocks
     private ReplaceEscalaHoraEtecUseCaseImpl useCase;
 
     private void conPeriodo() {
-        when(controlEtecRepository.findByPeriodo(2026, 11)).thenReturn(Optional.of(
-                ControlEtec.builder().controlEtecId(CONTROL_ID).anho(2026).mes(11).build()));
+        when(controlEscalaGateway.controlEtecIdPorPeriodo(2026, 11))
+                .thenReturn(Optional.of(CONTROL_ID));
     }
 
     private void conCategoriaHoras() {
-        when(categoriaRepository.findByCategoriaId(2002)).thenReturn(Optional.of(
-                Categoria.builder()
+        when(categoriaGateway.porId(2002)).thenReturn(Optional.of(
+                CategoriaEscalaHoraEtec.builder()
                         .categoriaId(2002)
                         .nombre("DOCENTE ETEC HORAS")
-                        .docente((byte) 1)
                         .etecHoras((byte) 1)
                         .build()));
     }
@@ -186,8 +184,8 @@ class ReplaceEscalaHoraEtecUseCaseImplTest {
     @Test
     void rechazaCategoriaNoMarcadaComoHorasEtec() {
         conPeriodo();
-        when(categoriaRepository.findByCategoriaId(2002)).thenReturn(Optional.of(
-                Categoria.builder()
+        when(categoriaGateway.porId(2002)).thenReturn(Optional.of(
+                CategoriaEscalaHoraEtec.builder()
                         .categoriaId(2002)
                         .nombre("CATEGORIA COMUN")
                         .etecHoras((byte) 0)
@@ -203,7 +201,8 @@ class ReplaceEscalaHoraEtecUseCaseImplTest {
 
     @Test
     void fallaSiElPeriodoNoTieneControlEtec() {
-        when(controlEtecRepository.findByPeriodo(2026, 11)).thenReturn(Optional.empty());
+        when(controlEscalaGateway.controlEtecIdPorPeriodo(2026, 11))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.reemplazar(2026, 11, List.of()))
                 .isInstanceOf(EscalaHoraEtecPeriodoException.class)

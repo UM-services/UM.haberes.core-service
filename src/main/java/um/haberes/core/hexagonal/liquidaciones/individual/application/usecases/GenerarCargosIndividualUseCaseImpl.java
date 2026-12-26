@@ -6,11 +6,11 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.liquidacion_proceso.ProcesoLiquidacionCrossSlice;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.CargoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.ProcesoLiquidacionGateway;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.ResumenGeneracionCargos;
@@ -21,17 +21,17 @@ import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.in.Genera
 @RequiredArgsConstructor
 public class GenerarCargosIndividualUseCaseImpl implements GenerarCargosIndividualUseCase {
 
-    private final LiquidacionCrossSlice liquidacionCrossSlice;
+    private final LiquidacionGateway liquidacionGateway;
 
-    private final CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private final CargoLiquidacionGateway cargoLiquidacionGateway;
 
-    private final ProcesoLiquidacionCrossSlice procesoLiquidacionCrossSlice;
+    private final ProcesoLiquidacionGateway procesoLiquidacionCrossSlice;
 
     private final LiquidacionIndividualReglas reglas;
 
     @Override
     public ResumenGeneracionCargos generar(Long legajoId, Integer anho, Integer mes) {
-        Optional<LiquidacionView> liquidacion = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> liquidacion = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
 
         // RN-01: con la liquidación bloqueada no se regeneran cargos, ni siquiera con «Forzar».
         Optional<ResultadoProcesoIndividual> bloqueo = reglas.bloquearSiCorresponde(liquidacion, false);
@@ -46,7 +46,7 @@ public class GenerarCargosIndividualUseCaseImpl implements GenerarCargosIndividu
 
         procesoLiquidacionCrossSlice.generarCargos(legajoId, anho, mes);
 
-        List<CargoLiquidacionView> cargos = cargoLiquidacionCrossSlice.porLegajo(legajoId, anho, mes);
+        List<CargoLiquidacionView> cargos = cargoLiquidacionGateway.porLegajo(legajoId, anho, mes);
         int docentes = (int) cargos.stream().filter(CargoLiquidacionView::docente).count();
         int noDocentes = cargos.size() - docentes;
         return new ResumenGeneracionCargos(EstadoProcesoIndividual.GENERADOS,

@@ -8,10 +8,10 @@ import um.haberes.core.hexagonal.seguridad.application.exception.SeguridadNotFou
 import um.haberes.core.hexagonal.seguridad.domain.model.Rol;
 import um.haberes.core.hexagonal.seguridad.domain.model.SeguridadConstantes;
 import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioRol;
+import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioSeguridad;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.RolRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioRolRepository;
-import um.haberes.core.model.UsuarioEntity;
-import um.haberes.core.repository.JpaUsuarioRepository;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioSeguridadRepository;
 
 import java.util.List;
 
@@ -21,19 +21,21 @@ public class UsuarioRolService {
 
     private final UsuarioRolRepository repository;
     private final RolRepository rolRepository;
-    private final JpaUsuarioRepository usuarioRepository;
+    private final UsuarioSeguridadRepository usuarioRepository;
     private final PermisoEfectivoService permisoEfectivoService;
 
     public List<UsuarioRol> listarPorLegajo(Long legajoId) {
-        usuarioRepository.findByLegajoId(legajoId)
-                .orElseThrow(() -> new SeguridadNotFoundException("No existe el usuario " + legajoId));
+        if (usuarioRepository.findByLegajoId(legajoId).isEmpty()) {
+            throw new SeguridadNotFoundException("No existe el usuario " + legajoId);
+        }
         return repository.findAllByLegajoId(legajoId);
     }
 
     @Transactional
     public UsuarioRol asignar(Long legajoId, Long rolId) {
-        usuarioRepository.findByLegajoId(legajoId)
-                .orElseThrow(() -> new SeguridadNotFoundException("No existe el usuario " + legajoId));
+        if (usuarioRepository.findByLegajoId(legajoId).isEmpty()) {
+            throw new SeguridadNotFoundException("No existe el usuario " + legajoId);
+        }
         Rol rol = rolRepository.findById(rolId)
                 .orElseThrow(() -> new SeguridadNotFoundException("No existe el rol " + rolId));
         if (esRolAdmin(rol)) {
@@ -56,9 +58,9 @@ public class UsuarioRolService {
         Rol rol = rolRepository.findById(rolId)
                 .orElseThrow(() -> new SeguridadNotFoundException("No existe el rol " + rolId));
         if (esRolAdmin(rol)) {
-            UsuarioEntity usuario = usuarioRepository.findByLegajoId(legajoId)
+            UsuarioSeguridad usuario = usuarioRepository.findByLegajoId(legajoId)
                     .orElseThrow(() -> new SeguridadNotFoundException("No existe el usuario " + legajoId));
-            if (usuario.getAdministrador() != null && usuario.getAdministrador() == 1) {
+            if (usuario.administrador()) {
                 throw new SeguridadException(
                         "No se puede quitar " + SeguridadConstantes.ROL_ADMIN
                                 + " a un usuario administrador; revocá primero el flag administrador");

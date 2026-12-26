@@ -12,13 +12,13 @@ graph TD
     subgraph "Contextos Hexagonales (Ports & Adapters)"
         D["Application Services / Use Cases"]
         E["Domain Models"]
-        F["Puertos de Entrada"]
-        G["Puertos de Salida"]
+        F["Puertos de Entrada<br/>domain/ports/in (públicos del slice dueño)"]
+        G["Puertos de Salida<br/>domain/ports/out"]
+        GW["Gateways outbound locales +<br/>GatewayAdapter en infrastructure"]
     end
 
-    subgraph "Legacy Core (facade y vistas)"
-        LQ["Services facade<br/>MakeLiquidacion / Contable / Sheet"]
-        LV["Repositories de Vista (Jpa*)"]
+    subgraph "Guardia de arquitectura (tests)"
+        CG["CrossSliceArchitectureGuardTest<br/>baselines shrink-only en 0"]
     end
 
     subgraph "Infrastructure - Persistence"
@@ -30,7 +30,7 @@ graph TD
     subgraph "Clientes Feign (OpenFeign + Consul)"
         K["CuentaClient / ContratadoPersonaClient"]
         L["CursoCargoContratadoClient / EjercicioClient"]
-        M["ProveedorMovimientoClient / CuentaMovimientoClient"]
+        M["ProveedorMovimientoClient / CuentaMovimientoClient<br/>AsientoSueldosClient"]
     end
 
     subgraph "Base de Datos"
@@ -51,7 +51,11 @@ graph TD
     D --> F
     F --> E
     F --> G
-    G --> H
+    G --> GW
+    G --> K
+    G --> L
+    G --> M
+    GW --> H
     H --> I
     I --> J
     J --> N
@@ -62,10 +66,4 @@ graph TD
     AO --> AS
     AO --> N
     AS --> AA
-    LQ --> D
-    LQ --> LV
-    LV --> N
-    LQ --> K
-    LQ --> L
-    D --> M
-    D --> K
+    CG -.-> D

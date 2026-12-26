@@ -18,14 +18,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.cursos.curso.domain.model.Curso;
-import um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo;
-import um.haberes.core.hexagonal.etec.hora_escala.domain.model.EscalaHoraEtec;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.application.exception.CargoLiquidacionException;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.ContextoGeneracionCargos;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CursoCargoGeneracion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.EscalaHoraGeneracion;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.GeneracionCargosDatosPort;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
 
 @ExtendWith(MockitoExtension.class)
 class GeneradorCargosEtecHorasTest {
@@ -45,14 +44,14 @@ class GeneradorCargosEtecHorasTest {
     private ContextoGeneracionCargos contexto(Long legajoId) {
         return new ContextoGeneracionCargos(legajoId, 2026, 11, 2, new BigDecimal("311.3633"),
                 new BigDecimal("0.00"), BigDecimal.ZERO, Map.of(
-                        "15.1", Dependencia.builder().dependenciaId(DEPENDENCIA_SEDE_1)
+                        "15.1", CargoLiquidacion.DependenciaDatos.builder().dependenciaId(DEPENDENCIA_SEDE_1)
                                 .facultadId(15).geograficaId(1).build(),
-                        "15.2", Dependencia.builder().dependenciaId(DEPENDENCIA_SEDE_2)
+                        "15.2", CargoLiquidacion.DependenciaDatos.builder().dependenciaId(DEPENDENCIA_SEDE_2)
                                 .facultadId(15).geograficaId(2).build()));
     }
 
-    private EscalaHoraEtec tramo(String desde, String hasta, String montoFijo, String valorHora) {
-        return EscalaHoraEtec.builder()
+    private EscalaHoraGeneracion tramo(String desde, String hasta, String montoFijo, String valorHora) {
+        return EscalaHoraGeneracion.builder()
                 .controlEtecId(50L)
                 .categoriaId(2002)
                 .horasDesde(new BigDecimal(desde))
@@ -62,8 +61,8 @@ class GeneradorCargosEtecHorasTest {
                 .build();
     }
 
-    private Categoria categoriaHoras() {
-        return Categoria.builder()
+    private CategoriaLiquidacion categoriaHoras() {
+        return CategoriaLiquidacion.builder()
                 .categoriaId(2002)
                 .nombre("DOCENTE ETEC HORAS")
                 .basico(BigDecimal.ZERO)
@@ -73,17 +72,14 @@ class GeneradorCargosEtecHorasTest {
                 .build();
     }
 
-    private CursoCargo cursoCargo(Long legajoId, Integer facultadId, Integer geograficaId,
+    private CursoCargoGeneracion cursoCargo(Long legajoId, Integer facultadId, Integer geograficaId,
                                   String horas) {
-        return CursoCargo.builder()
-                .cursoCargoId(1L)
+        return CursoCargoGeneracion.builder()
+                .cursoId(10L)
                 .legajoId(legajoId)
                 .horasSemanales(new BigDecimal(horas))
-                .curso(Curso.builder()
-                        .cursoId(10L)
-                        .facultadId(facultadId)
-                        .geograficaId(geograficaId)
-                        .build())
+                .facultadId(facultadId)
+                .geograficaId(geograficaId)
                 .build();
     }
 

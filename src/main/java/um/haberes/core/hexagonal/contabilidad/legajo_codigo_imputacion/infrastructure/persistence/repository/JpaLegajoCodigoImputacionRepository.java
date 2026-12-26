@@ -13,6 +13,9 @@ public interface JpaLegajoCodigoImputacionRepository
 
     List<LegajoCodigoImputacionEntity> findAllByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes);
 
+    List<LegajoCodigoImputacionEntity> findAllByLegajoIdInAndAnhoAndMesAndCodigoIdIn(List<Long> legajoIds,
+            Integer anho, Integer mes, List<Integer> codigoIds);
+
     List<LegajoCodigoImputacionEntity> findAllByLegajoIdAndAnhoAndMesAndCodigoIdIn(Long legajoId, Integer anho,
             Integer mes, List<Integer> codigoIds);
 

@@ -1,7 +1,11 @@
 package um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.adapter;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
@@ -9,8 +13,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.DependenciaLiquidacion;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.PersonaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.ports.out.DependenciaLiquidacionGateway;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.ports.out.LiquidacionRepository;
+import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.ports.out.PersonaLiquidacionGateway;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.entity.LiquidacionEntity;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.mapper.LiquidacionMapper;
 import um.haberes.core.hexagonal.liquidaciones.liquidacion.infrastructure.persistence.repository.JpaLiquidacionRepository;
@@ -21,11 +29,10 @@ public class JpaLiquidacionRepositoryAdapter implements LiquidacionRepository {
 
     private static final int FULL_LIMIT = 999999;
 
-    private static final Sort PERSONA_ORDEN = Sort.by("persona.apellido").ascending()
-            .and(Sort.by("persona.nombre").ascending());
-
     private final JpaLiquidacionRepository jpaLiquidacionRepository;
     private final LiquidacionMapper liquidacionMapper;
+    private final PersonaLiquidacionGateway personaLiquidacionGateway;
+    private final DependenciaLiquidacionGateway dependenciaLiquidacionGateway;
 
     @Override
     public Liquidacion save(Liquidacion liquidacion) {
@@ -37,17 +44,21 @@ public class JpaLiquidacionRepositoryAdapter implements LiquidacionRepository {
         List<LiquidacionEntity> entities = liquidaciones.stream()
                 .map(liquidacionMapper::toEntity)
                 .collect(Collectors.toList());
-        return toDomainList(jpaLiquidacionRepository.saveAll(entities));
+        return jpaLiquidacionRepository.saveAll(entities).stream()
+                .map(liquidacionMapper::toDomain)
+                .collect(Collectors.toList());
     }
 
     @Override
     public Optional<Liquidacion> findByLiquidacionId(Long liquidacionId) {
-        return jpaLiquidacionRepository.findByLiquidacionId(liquidacionId).map(liquidacionMapper::toDomain);
+        return jpaLiquidacionRepository.findByLiquidacionId(liquidacionId)
+                .map(entity -> toDomainList(List.of(entity)).getFirst());
     }
 
     @Override
     public Optional<Liquidacion> findByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes) {
-        return jpaLiquidacionRepository.findByLegajoIdAndAnhoAndMes(legajoId, anho, mes).map(liquidacionMapper::toDomain);
+        return jpaLiquidacionRepository.findByLegajoIdAndAnhoAndMes(legajoId, anho, mes)
+                .map(entity -> toDomainList(List.of(entity)).getFirst());
     }
 
     @Override
@@ -102,20 +113,20 @@ public class JpaLiquidacionRepositoryAdapter implements LiquidacionRepository {
 
     @Override
     public List<Liquidacion> findAllByDependenciaIdAndAnhoAndMesAndSalida(Integer dependenciaId, Integer anho, Integer mes, String salida) {
-        return toDomainList(jpaLiquidacionRepository.findAllByDependenciaIdAndAnhoAndMesAndSalida(dependenciaId,
-                anho, mes, salida, PERSONA_ORDEN));
+        return ordenadosPorPersona(toDomainList(jpaLiquidacionRepository
+                .findAllByDependenciaIdAndAnhoAndMesAndSalida(dependenciaId, anho, mes, salida)));
     }
 
     @Override
     public List<Liquidacion> findAllByAnhoAndMesAndFechaAcreditacionNotNull(Integer anho, Integer mes) {
-        return toDomainList(jpaLiquidacionRepository.findAllByAnhoAndMesAndFechaAcreditacionNotNull(anho, mes,
-                PERSONA_ORDEN));
+        return ordenadosPorPersona(toDomainList(jpaLiquidacionRepository
+                .findAllByAnhoAndMesAndFechaAcreditacionNotNull(anho, mes)));
     }
 
     @Override
     public List<Liquidacion> findAllByAnhoAndMesAndFechaAcreditacionNotNullAndLegajoIdIn(Integer anho, Integer mes, List<Long> legajoIds) {
-        return toDomainList(jpaLiquidacionRepository.findAllByAnhoAndMesAndFechaAcreditacionNotNullAndLegajoIdIn(
-                anho, mes, legajoIds, PERSONA_ORDEN));
+        return ordenadosPorPersona(toDomainList(jpaLiquidacionRepository
+                .findAllByAnhoAndMesAndFechaAcreditacionNotNullAndLegajoIdIn(anho, mes, legajoIds)));
     }
 
     @Override
@@ -133,8 +144,55 @@ public class JpaLiquidacionRepositoryAdapter implements LiquidacionRepository {
     }
 
     private List<Liquidacion> toDomainList(List<LiquidacionEntity> entities) {
-        return entities.stream()
+        List<Liquidacion> domains = entities.stream()
                 .map(liquidacionMapper::toDomain)
                 .collect(Collectors.toList());
+        if (domains.isEmpty()) {
+            return domains;
+        }
+        Set<Long> legajoIds = domains.stream()
+                .map(Liquidacion::getLegajoId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Set<Integer> dependenciaIds = domains.stream()
+                .map(Liquidacion::getDependenciaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, PersonaLiquidacion> personas = legajoIds.isEmpty() ? Map.of()
+                : personaLiquidacionGateway.porLegajos(legajoIds);
+        Map<Integer, DependenciaLiquidacion> dependencias = dependenciaIds.isEmpty() ? Map.of()
+                : dependenciaLiquidacionGateway.porIds(dependenciaIds);
+        for (Liquidacion domain : domains) {
+            if (domain.getLegajoId() != null) {
+                domain.setPersona(personas.get(domain.getLegajoId()));
+            }
+            if (domain.getDependenciaId() != null) {
+                domain.setDependencia(dependencias.get(domain.getDependenciaId()));
+            }
+        }
+        return domains;
+    }
+
+    private static List<Liquidacion> ordenadosPorPersona(List<Liquidacion> domains) {
+        domains.sort(Comparator
+                .comparing((Liquidacion liquidacion) -> apellido(liquidacion),
+                        Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(liquidacion -> nombre(liquidacion),
+                        Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER)));
+        return domains;
+    }
+
+    private static String apellido(Liquidacion liquidacion) {
+        if (liquidacion.getPersona() == null) {
+            return null;
+        }
+        return liquidacion.getPersona().getApellido();
+    }
+
+    private static String nombre(Liquidacion liquidacion) {
+        if (liquidacion.getPersona() == null) {
+            return null;
+        }
+        return liquidacion.getPersona().getNombre();
     }
 }

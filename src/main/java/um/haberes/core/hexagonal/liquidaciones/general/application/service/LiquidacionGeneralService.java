@@ -16,15 +16,15 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.CargoLiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.cargo_liquidacion.model.CargoLiquidacionView;
-import um.haberes.core.hexagonal.crossslice.legajo_control.LegajoControlCrossSlice;
-import um.haberes.core.hexagonal.crossslice.legajo_control.model.LegajoControlView;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.PersonaCrossSlice;
-import um.haberes.core.hexagonal.crossslice.persona.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.CargoLiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.CargoLiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LegajoControlGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.LegajoControlView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.model.PersonaView;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.PersonaGateway;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.AccionesLiquidacionGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.EstadoLegajoGeneral;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.model.EstadoProcesoGeneral;
@@ -43,7 +43,7 @@ import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.in.ObtenerDe
 import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.in.ObtenerPadronGeneralUseCase;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.in.ObtenerProcesoGeneralUseCase;
 import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ProcesoGeneralRepository;
-import um.haberes.core.hexagonal.liquidaciones.reglas.ReglasElegibilidadLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.general.domain.ports.out.ReglasLiquidacionGeneralGateway;
 
 /**
  * Fachada de aplicación de la liquidación general.
@@ -65,17 +65,17 @@ public class LiquidacionGeneralService implements ObtenerPadronGeneralUseCase, I
     private static final byte BLOQUEADO = 1;
     private static final byte LIQUIDADO = 1;
 
-    private final PersonaCrossSlice personaCrossSlice;
+    private final PersonaGateway personaGateway;
 
-    private final CargoLiquidacionCrossSlice cargoLiquidacionCrossSlice;
+    private final CargoLiquidacionGateway cargoLiquidacionGateway;
 
-    private final LiquidacionCrossSlice liquidacionCrossSlice;
+    private final LiquidacionGateway liquidacionGateway;
 
-    private final NovedadCrossSlice novedadCrossSlice;
+    private final NovedadGateway novedadGateway;
 
-    private final LegajoControlCrossSlice legajoControlCrossSlice;
+    private final LegajoControlGateway legajoControlCrossSlice;
 
-    private final ReglasElegibilidadLiquidacion reglas;
+    private final ReglasLiquidacionGeneralGateway reglas;
 
     private final ProcesoGeneralRepository procesoGeneralRepository;
 
@@ -83,15 +83,15 @@ public class LiquidacionGeneralService implements ObtenerPadronGeneralUseCase, I
 
     @Override
     public PadronLiquidacionGeneral obtener(Integer anho, Integer mes) {
-        List<PersonaView> personas = personaCrossSlice.liquidables();
+        List<PersonaView> personas = personaGateway.liquidables();
 
         Map<Long, List<CargoLiquidacionView>> cargosPorLegajo = new HashMap<>();
-        for (CargoLiquidacionView cargo : cargoLiquidacionCrossSlice.porPeriodo(anho, mes)) {
+        for (CargoLiquidacionView cargo : cargoLiquidacionGateway.porPeriodo(anho, mes)) {
             cargosPorLegajo.computeIfAbsent(cargo.legajoId(), key -> new ArrayList<>()).add(cargo);
         }
 
         Map<Long, LiquidacionView> liquidaciones = new LinkedHashMap<>();
-        for (LiquidacionView liquidacion : liquidacionCrossSlice.porPeriodo(anho, mes)) {
+        for (LiquidacionView liquidacion : liquidacionGateway.porPeriodo(anho, mes)) {
             // La clave única legajo/período no debería repetirse, pero el merge evita romper el padrón.
             liquidaciones.merge(liquidacion.legajoId(), liquidacion, (primera, segunda) -> primera);
         }
@@ -101,7 +101,7 @@ public class LiquidacionGeneralService implements ObtenerPadronGeneralUseCase, I
             controles.putIfAbsent(control.legajoId(), control);
         }
 
-        Set<Long> legajosConNovedades = new HashSet<>(novedadCrossSlice.legajosConNovedades(anho, mes));
+        Set<Long> legajosConNovedades = new HashSet<>(novedadGateway.legajosConNovedades(anho, mes));
         boolean hayControl = reglas.hayControl(anho, mes);
 
         List<FilaLiquidacionGeneral> filas = new ArrayList<>(personas.size());
@@ -199,7 +199,7 @@ public class LiquidacionGeneralService implements ObtenerPadronGeneralUseCase, I
             return InicioProcesoGeneral.noIniciado(SIN_CONTROL,
                     "Faltan datos de control del período.");
         }
-        int total = personaCrossSlice.liquidables().size();
+        int total = personaGateway.liquidables().size();
         if (total == 0) {
             return InicioProcesoGeneral.noIniciado(SIN_LIQUIDABLES,
                     "No hay legajos liquidables en el período.");

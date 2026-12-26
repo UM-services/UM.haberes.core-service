@@ -2,11 +2,16 @@ package um.haberes.core.hexagonal.etec.presentismo_horas.infrastructure.persiste
 
 import org.springframework.stereotype.Component;
 
+import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.etec.presentismo_horas.domain.model.EtecPresentismoHoras;
 import um.haberes.core.hexagonal.etec.presentismo_horas.infrastructure.persistence.entity.EtecPresentismoHorasEntity;
+import um.haberes.core.hexagonal.personas.persona.domain.ports.in.GetPersonaByLegajoUseCase;
 
 @Component
+@RequiredArgsConstructor
 public class EtecPresentismoHorasMapper {
+
+    private final GetPersonaByLegajoUseCase personaUseCase;
 
     public EtecPresentismoHorasEntity toEntity(EtecPresentismoHoras domain) {
         if (domain == null) {
@@ -31,9 +36,11 @@ public class EtecPresentismoHorasMapper {
                 .anho(entity.getAnho())
                 .mes(entity.getMes())
                 .motivo(entity.getMotivo());
-        if (entity.getPersona() != null) {
-            builder.personaApellido(entity.getPersona().getApellido());
-            builder.personaNombre(entity.getPersona().getNombre());
+        var persona = entity.getLegajoId() == null ? null
+                : personaUseCase.getPersonaByLegajo(entity.getLegajoId()).orElse(null);
+        if (persona != null) {
+            builder.personaApellido(persona.getApellido());
+            builder.personaNombre(persona.getNombre());
         }
         return builder.build();
     }

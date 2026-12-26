@@ -1,5 +1,6 @@
 package um.haberes.core.hexagonal.facultad.domain.model;
 
+import java.time.LocalDateTime;
 import lombok.*;
 
 @Getter
@@ -16,4 +17,6 @@ public class Facultad {
     private Integer backendPort;
     private String dbName;
     private String dsn;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 }

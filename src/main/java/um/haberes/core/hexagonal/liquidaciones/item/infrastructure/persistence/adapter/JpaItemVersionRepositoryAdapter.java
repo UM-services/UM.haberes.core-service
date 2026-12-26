@@ -1,57 +1,38 @@
 package um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.adapter;
 
 import java.util.List;
-import java.util.stream.Collectors;
-
 import org.springframework.stereotype.Component;
-
 import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.model.ItemVersion;
 import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.out.ItemVersionRepository;
-import um.haberes.core.model.ItemVersionEntity;
-import um.haberes.core.repository.JpaItemVersionRepository;
+import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.entity.ItemVersionEntity;
+import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.repository.JpaItemVersionRepository;
 
 @Component
 @RequiredArgsConstructor
 public class JpaItemVersionRepositoryAdapter implements ItemVersionRepository {
-
-    private final JpaItemVersionRepository jpaItemVersionRepository;
+    private final JpaItemVersionRepository repository;
 
     @Override
     public ItemVersion save(ItemVersion itemVersion) {
-        return toDomain(jpaItemVersionRepository.save(toEntity(itemVersion)));
+        return toDomain(repository.save(toEntity(itemVersion)));
     }
 
     @Override
     public List<ItemVersion> saveAll(List<ItemVersion> itemVersions) {
-        List<ItemVersionEntity> entities = itemVersions.stream()
-                .map(this::toEntity)
-                .collect(Collectors.toList());
-        return jpaItemVersionRepository.saveAll(entities).stream()
-                .map(this::toDomain)
-                .collect(Collectors.toList());
+        return repository.saveAll(itemVersions.stream().map(this::toEntity).toList()).stream().map(this::toDomain).toList();
     }
 
-    private ItemVersionEntity toEntity(ItemVersion domain) {
-        if (domain == null) {
-            return null;
-        }
-        return new ItemVersionEntity(null, domain.getLegajoId(), domain.getAnho(), domain.getMes(),
-                domain.getCodigoId(), domain.getCodigoNombre(), domain.getImporte());
+    private ItemVersionEntity toEntity(ItemVersion d) {
+        if (d == null) return null;
+        return new ItemVersionEntity(null, d.getLegajoId(), d.getAnho(), d.getMes(), d.getCodigoId(),
+                d.getCodigoNombre(), d.getImporte());
     }
 
-    private ItemVersion toDomain(ItemVersionEntity entity) {
-        if (entity == null) {
-            return null;
-        }
-        return ItemVersion.builder()
-                .itemVersionId(entity.getItemVersionId())
-                .legajoId(entity.getLegajoId())
-                .anho(entity.getAnho())
-                .mes(entity.getMes())
-                .codigoId(entity.getCodigoId())
-                .codigoNombre(entity.getCodigoNombre())
-                .importe(entity.getImporte())
-                .build();
+    private ItemVersion toDomain(ItemVersionEntity e) {
+        if (e == null) return null;
+        return ItemVersion.builder().itemVersionId(e.getItemVersionId()).legajoId(e.getLegajoId())
+                .anho(e.getAnho()).mes(e.getMes()).codigoId(e.getCodigoId()).codigoNombre(e.getCodigoNombre())
+                .importe(e.getImporte()).build();
     }
 }

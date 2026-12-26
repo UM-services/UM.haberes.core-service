@@ -14,11 +14,11 @@ import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.Asient
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.ErrorAsientoSueldos;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.EstadoAsientoSueldosJob;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.EtapaAsientoSueldosJob;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.model.LiquidacionAcreditadaView;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.in.LimpiarAsientoSueldosUseCase;
 import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.AsientoSueldosJobRepository;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.application.service.LiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.liquidacion.domain.model.Liquidacion;
-import um.haberes.core.service.facade.ContableService;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.ContableLegacyGateway;
+import um.haberes.core.hexagonal.contabilidad.asientoSueldos.domain.ports.out.LiquidacionAcreditadaGateway;
 
 /**
  * Ejecuta el job de generación de imputaciones individuales.
@@ -37,8 +37,8 @@ public class AsientoSueldosJobRunner {
     private final AsientoSueldosJobProperties properties;
     private final PlatformTransactionManager transactionManager;
     private final LimpiarAsientoSueldosUseCase limpiar;
-    private final LiquidacionService liquidacionService;
-    private final ContableService contableService;
+    private final LiquidacionAcreditadaGateway liquidacionGateway;
+    private final ContableLegacyGateway contableCrossSlice;
 
     public void procesar(String jobId) {
         AsientoSueldosJob job = jobService.findById(jobId).orElse(null);
@@ -54,20 +54,20 @@ public class AsientoSueldosJobRunner {
             int diferencias = limpiar.borrarImputaciones(job.getAnho(), job.getMes());
             log.info("Job {}: {} diferencias eliminadas antes de regenerar", jobId, diferencias);
 
-            List<Liquidacion> liquidaciones = liquidacionService
-                    .getLiquidacionesByAcreditado(job.getAnho(), job.getMes());
+            List<LiquidacionAcreditadaView> liquidaciones = liquidacionGateway
+                    .porAcreditado(job.getAnho(), job.getMes());
             progreso.iniciar(liquidaciones.size());
             progreso.etapa(EtapaAsientoSueldosJob.GENERANDO);
 
             List<ErrorAsientoSueldos> errores = new ArrayList<>();
             int procesados = 0;
-            for (Liquidacion liquidacion : liquidaciones) {
+            for (LiquidacionAcreditadaView liquidacion : liquidaciones) {
                 try {
-                    contableService.generateByLegajo(liquidacion.getLegajoId(), liquidacion.getAnho(),
-                            liquidacion.getMes());
+                    contableCrossSlice.generarAsientoPorLegajo(liquidacion.legajoId(), liquidacion.anho(),
+                            liquidacion.mes());
                 } catch (RuntimeException e) {
-                    log.warn("Job {}: falló el legajo {}", jobId, liquidacion.getLegajoId(), e);
-                    errores.add(new ErrorAsientoSueldos(liquidacion.getLegajoId(), mensaje(e)));
+                    log.warn("Job {}: falló el legajo {}", jobId, liquidacion.legajoId(), e);
+                    errores.add(new ErrorAsientoSueldos(liquidacion.legajoId(), mensaje(e)));
                 }
                 procesados++;
                 progreso.avanzar(procesados, liquidaciones.size());

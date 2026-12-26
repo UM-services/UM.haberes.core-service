@@ -7,10 +7,10 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
-import um.haberes.core.hexagonal.crossslice.liquidacion.LiquidacionCrossSlice;
-import um.haberes.core.hexagonal.crossslice.liquidacion.model.LiquidacionView;
-import um.haberes.core.hexagonal.crossslice.novedad.NovedadCrossSlice;
-import um.haberes.core.hexagonal.crossslice.novedad.model.NovedadView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.LiquidacionGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.LiquidacionView;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.ports.out.NovedadGateway;
+import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadView;
 import um.haberes.core.hexagonal.liquidaciones.individual.application.service.LiquidacionIndividualReglas;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.EstadoProcesoIndividual;
 import um.haberes.core.hexagonal.liquidaciones.individual.domain.model.NovedadRegistradaIndividual;
@@ -25,9 +25,9 @@ public class RegistrarNovedadIndividualUseCaseImpl implements RegistrarNovedadIn
     private static final String VALOR_SI = "S";
     private static final String VALOR_NO = "N";
 
-    private final LiquidacionCrossSlice liquidacionCrossSlice;
+    private final LiquidacionGateway liquidacionGateway;
 
-    private final NovedadCrossSlice novedadCrossSlice;
+    private final NovedadGateway novedadCrossSlice;
 
     private final LiquidacionIndividualReglas reglas;
 
@@ -38,7 +38,7 @@ public class RegistrarNovedadIndividualUseCaseImpl implements RegistrarNovedadIn
             return new NovedadRegistradaIndividual(EstadoProcesoIndividual.DATOS_INVALIDOS,
                     "Falta el código de la novedad.", null);
         }
-        Optional<LiquidacionView> liquidacion = liquidacionCrossSlice.porClaveUnica(legajoId, anho, mes);
+        Optional<LiquidacionView> liquidacion = liquidacionGateway.porClaveUnica(legajoId, anho, mes);
         Optional<ResultadoProcesoIndividual> bloqueo = reglas.bloquearSiCorresponde(liquidacion,
                 registro.forzar());
         if (bloqueo.isPresent()) {

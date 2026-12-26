@@ -19,8 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import um.haberes.core.audit.AuditBulkService;
 import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CargoLiquidacionRepository;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.model.Categoria;
-import um.haberes.core.hexagonal.liquidaciones.categoria.domain.ports.out.CategoriaRepository;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CategoriaLiquidacion;
+import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.ports.out.CategoriaGeneracionGateway;
 
 @ExtendWith(MockitoExtension.class)
 class DeleteCargosDocentesByLegajoUseCaseImplTest {
@@ -29,7 +29,7 @@ class DeleteCargosDocentesByLegajoUseCaseImplTest {
     private CargoLiquidacionRepository cargoLiquidacionRepository;
 
     @Mock
-    private CategoriaRepository categoriaRepository;
+    private CategoriaGeneracionGateway categoriaRepository;
 
     @Mock
     private AuditBulkService auditBulk;
@@ -37,8 +37,8 @@ class DeleteCargosDocentesByLegajoUseCaseImplTest {
     @InjectMocks
     private DeleteCargosDocentesByLegajoUseCaseImpl useCase;
 
-    private Categoria categoria(Integer id, String puntos) {
-        return Categoria.builder()
+    private CategoriaLiquidacion categoria(Integer id, String puntos) {
+        return CategoriaLiquidacion.builder()
                 .categoriaId(id)
                 .nombre("CAT " + id)
                 .docente((byte) 1)
@@ -48,7 +48,7 @@ class DeleteCargosDocentesByLegajoUseCaseImplTest {
 
     @Test
     void excluyeDelBorradoLasCategoriasConPuntos() {
-        when(categoriaRepository.findAllByDocente((byte) 1))
+        when(categoriaRepository.docentes())
                 .thenReturn(List.of(categoria(1, "0.00"), categoria(1307, "1000.00")));
 
         useCase.deleteCargosDocentesByLegajo(1234L, 2026, 11);

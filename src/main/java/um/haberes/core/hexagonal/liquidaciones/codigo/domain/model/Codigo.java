@@ -1,11 +1,12 @@
 package um.haberes.core.hexagonal.liquidaciones.codigo.domain.model;
 
+import java.time.LocalDateTime;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import um.haberes.core.hexagonal.liquidaciones.afip_concepto_sueldo.domain.model.AfipConceptoSueldo;
 
 @Getter
 @Setter
@@ -35,4 +36,6 @@ public class Codigo {
     private AfipConceptoSueldo afipConceptoSueldoPrimerSemestre;
 
     private AfipConceptoSueldo afipConceptoSueldoSegundoSemestre;
+    private LocalDateTime created;
+    private LocalDateTime updated;
 }

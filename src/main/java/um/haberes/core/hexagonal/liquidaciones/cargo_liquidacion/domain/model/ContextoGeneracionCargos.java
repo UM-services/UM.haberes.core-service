@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Map;
 
-import um.haberes.core.hexagonal.personas.dependencia.domain.model.Dependencia;
 import um.haberes.core.util.Periodo;
 
 /**
@@ -15,7 +14,7 @@ import um.haberes.core.util.Periodo;
 public record ContextoGeneracionCargos(Long legajoId, Integer anho, Integer mes, int modoLiquidacionId,
                                        BigDecimal valorPuntoEtec, BigDecimal montoFijoCargo,
                                        BigDecimal horasReferenciaCargo,
-                                       Map<String, Dependencia> dependenciasPorSede) {
+                                       Map<String, CargoLiquidacion.DependenciaDatos> dependenciasPorSede) {
 
     private static final int MODO_CON_FUSION = 1;
 

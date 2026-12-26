@@ -15,14 +15,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.application.service.CargoLiquidacionService;
-import um.haberes.core.hexagonal.liquidaciones.cargo_liquidacion.domain.model.CargoLiquidacion;
-import um.haberes.core.hexagonal.liquidaciones.item.application.service.ItemService;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.model.Item;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.CargoDetalleBasicoView;
 import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.ItemDetalle;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.model.ItemDetalleItemView;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.CargoDetalleGateway;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.ItemDetalleItemGateway;
 import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.ItemDetalleRepository;
-import um.haberes.core.model.ControlEntity;
-import um.haberes.core.service.ControlService;
+import um.haberes.core.hexagonal.liquidaciones.item_detalle.domain.ports.out.ControlItemDetalleGateway;
 
 @ExtendWith(MockitoExtension.class)
 class ItemDetalleServiceTest {
@@ -30,38 +29,33 @@ class ItemDetalleServiceTest {
     @Mock
     private ItemDetalleRepository repository;
     @Mock
-    private ItemService itemService;
+    private ItemDetalleItemGateway itemGateway;
     @Mock
-    private CargoLiquidacionService cargoLiquidacionService;
+    private CargoDetalleGateway cargoGateway;
     @Mock
-    private ControlService controlService;
+    private ControlItemDetalleGateway controlGateway;
 
     @InjectMocks
     private ItemDetalleService service;
 
-    private Item item(int codigo, String nombre, String importe) {
-        return Item.builder()
-                .legajoId(1L)
-                .anho(2026)
-                .mes(11)
-                .codigoId(codigo)
-                .codigoNombre(nombre)
-                .importe(new BigDecimal(importe))
-                .build();
+    private ItemDetalleItemView item(int codigo, String nombre, String importe) {
+        return new ItemDetalleItemView(codigo, nombre, new BigDecimal(importe));
+    }
+
+    private CargoDetalleBasicoView cargo(String basico) {
+        return new CargoDetalleBasicoView(new BigDecimal(basico));
     }
 
     @Test
     void construyeLaTrazaDeBasicoAportesYTotales() {
-        ControlEntity control = new ControlEntity();
-        control.setJubilaem(new BigDecimal("11"));
-        when(itemService.getItemsByLegajo(1L, 2026, 11)).thenReturn(List.of(
+        var control = new ControlItemDetalleGateway.ControlPorcentajes(new BigDecimal("11"), null, null);
+        when(itemGateway.porLegajo(1L, 2026, 11)).thenReturn(List.of(
                 item(1, "Básico", "1000"),
                 item(61, "Jubilación", "110"),
                 item(96, "Total remunerativo", "1000"),
                 item(99, "Neto", "890")));
-        when(cargoLiquidacionService.findAllByLegajo(1L, 2026, 11)).thenReturn(List.of(
-                CargoLiquidacion.builder().categoriaBasico(new BigDecimal("1000")).build()));
-        when(controlService.findByPeriodoOpcional(2026, 11)).thenReturn(Optional.of(control));
+        when(cargoGateway.porLegajo(1L, 2026, 11)).thenReturn(List.of(cargo("1000")));
+        when(controlGateway.porcentajesPorPeriodo(2026, 11)).thenReturn(Optional.of(control));
         when(repository.replace(eq(1L), eq(2026), eq(11), any()))
                 .thenAnswer(invocation -> invocation.getArgument(3));
 

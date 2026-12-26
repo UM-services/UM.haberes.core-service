@@ -8,8 +8,7 @@ import lombok.RequiredArgsConstructor;
 import um.haberes.core.hexagonal.cursos.curso.domain.model.Curso;
 import um.haberes.core.hexagonal.cursos.curso.domain.ports.in.GetCursosByFacultadIdAndGeograficaIdAndPeriodoUseCase;
 import um.haberes.core.hexagonal.cursos.curso.domain.ports.out.CursoRepository;
-import um.haberes.core.hexagonal.cursos.curso_cargo.domain.model.CursoCargo;
-import um.haberes.core.hexagonal.cursos.curso_cargo.domain.ports.in.GetAllCursoCargosByPeriodoUseCase;
+import um.haberes.core.hexagonal.cursos.curso.domain.ports.out.CursoCargoIdsGateway;
 
 @Component
 @RequiredArgsConstructor
@@ -17,14 +16,12 @@ public class GetCursosByFacultadIdAndGeograficaIdAndPeriodoUseCaseImpl
         implements GetCursosByFacultadIdAndGeograficaIdAndPeriodoUseCase {
 
     private final CursoRepository cursoRepository;
-    private final GetAllCursoCargosByPeriodoUseCase getAllCursoCargosByPeriodoUseCase;
+    private final CursoCargoIdsGateway cursoCargoIdsGateway;
 
     @Override
     public List<Curso> getCursosByFacultadIdAndGeograficaIdAndPeriodo(Integer facultadId, Integer geograficaId,
             Integer anho, Integer mes) {
-        List<Long> cursoIds = getAllCursoCargosByPeriodoUseCase.getAllCursoCargosByPeriodo(anho, mes).stream()
-                .map(CursoCargo::getCursoId)
-                .toList();
+        List<Long> cursoIds = cursoCargoIdsGateway.cursoIdsPorPeriodo(anho, mes);
         return cursoRepository.findAllByFacultadIdAndGeograficaIdAndCursoIdIn(facultadId, geograficaId, cursoIds);
     }
 }

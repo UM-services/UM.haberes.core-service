@@ -12,7 +12,7 @@ import um.haberes.core.hexagonal.liquidaciones.bono.application.exception.BonoEx
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.model.BonoLote;
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.out.BonoLoteDataPort;
 import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.out.LiquidacionQueryPort;
-import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.in.DeleteZeroItemsByLegajoUseCase;
+import um.haberes.core.hexagonal.liquidaciones.bono.domain.ports.out.EliminarItemsEnCeroGateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,7 +30,7 @@ class ObtenerBonoLoteUseCaseImplTest {
     private LiquidacionQueryPort liquidacionQueryPort;
 
     @Mock
-    private DeleteZeroItemsByLegajoUseCase deleteZeroItemsByLegajoUseCase;
+    private EliminarItemsEnCeroGateway eliminarItemsGateway;
 
     @Mock
     private BonoLoteDataPort bonoLoteDataPort;
@@ -59,8 +59,8 @@ class ObtenerBonoLoteUseCaseImplTest {
         when(bonoLoteDataPort.cargar(List.of(1001L, 1002L), 2026, 9, 7, "A")).thenReturn(lote);
 
         assertThat(useCase.obtener(7, 2026, 9, "A")).isSameAs(lote);
-        verify(deleteZeroItemsByLegajoUseCase).deleteZeroItemsByLegajo(1001L, 2026, 9);
-        verify(deleteZeroItemsByLegajoUseCase).deleteZeroItemsByLegajo(1002L, 2026, 9);
+        verify(eliminarItemsGateway).eliminarItemsEnCero(1001L, 2026, 9);
+        verify(eliminarItemsGateway).eliminarItemsEnCero(1002L, 2026, 9);
     }
 
     @Test

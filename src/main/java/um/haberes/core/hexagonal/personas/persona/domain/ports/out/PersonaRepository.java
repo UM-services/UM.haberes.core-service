@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import um.haberes.core.hexagonal.personas.persona.domain.model.Persona;
+import um.haberes.core.hexagonal.personas.persona.domain.model.PersonaSnapshot;
 
 public interface PersonaRepository {
 
@@ -15,6 +16,10 @@ public interface PersonaRepository {
     Optional<Persona> update(Long legajoId, Persona persona);
 
     Optional<Persona> findByLegajoId(Long legajoId);
+
+    Optional<PersonaSnapshot> findSnapshotByLegajoId(Long legajoId);
+
+    List<PersonaSnapshot> findSnapshotsByLegajoIds(List<Long> legajoIds);
 
     Optional<Persona> findByDocumento(BigDecimal documento);
 

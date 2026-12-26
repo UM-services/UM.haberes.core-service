@@ -14,6 +14,8 @@ import um.haberes.core.hexagonal.liquidaciones.item.domain.ports.out.ItemReposit
 import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.entity.ItemEntity;
 import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.mapper.ItemMapper;
 import um.haberes.core.hexagonal.liquidaciones.item.infrastructure.persistence.repository.JpaItemRepository;
+import um.haberes.core.hexagonal.liquidaciones.codigo.domain.ports.in.GetCodigosByCodigoIdsUseCase;
+import um.haberes.core.hexagonal.personas.persona.domain.ports.in.GetPersonasByLegajoIdsUseCase;
 
 @Component
 @RequiredArgsConstructor
@@ -21,6 +23,8 @@ public class JpaItemRepositoryAdapter implements ItemRepository {
 
     private final JpaItemRepository jpaItemRepository;
     private final ItemMapper itemMapper;
+    private final GetPersonasByLegajoIdsUseCase getPersonasByLegajoIdsUseCase;
+    private final GetCodigosByCodigoIdsUseCase getCodigosByCodigoIdsUseCase;
 
     @Override
     public Item save(Item item) {
@@ -55,6 +59,11 @@ public class JpaItemRepositoryAdapter implements ItemRepository {
     @Override
     public List<Item> findAllByLegajoIdAndAnhoAndMes(Long legajoId, Integer anho, Integer mes) {
         return toDomainList(jpaItemRepository.findAllByLegajoIdAndAnhoAndMes(legajoId, anho, mes));
+    }
+
+    @Override
+    public List<Item> findAllByLegajoIdInAndAnhoAndMes(List<Long> legajoIds, Integer anho, Integer mes) {
+        return toDomainList(jpaItemRepository.findAllByLegajoIdInAndAnhoAndMes(legajoIds, anho, mes));
     }
 
     @Override
@@ -119,8 +128,33 @@ public class JpaItemRepositoryAdapter implements ItemRepository {
     }
 
     private List<Item> toDomainList(List<ItemEntity> entities) {
+        if (entities == null || entities.isEmpty()) {
+            return List.of();
+        }
+        List<Long> legajoIds = entities.stream()
+                .map(ItemEntity::getLegajoId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        var personas = legajoIds.isEmpty() ? java.util.Map.<Long, Object>of()
+                : getPersonasByLegajoIdsUseCase.getPersonasByLegajoIds(legajoIds).stream()
+                        .collect(Collectors.toMap(
+                                um.haberes.core.hexagonal.personas.persona.domain.model.Persona::getLegajoId,
+                                p -> (Object) p, (a, b) -> a));
+        List<Integer> codigoIds = entities.stream()
+                .map(ItemEntity::getCodigoId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        var codigos = codigoIds.isEmpty() ? java.util.Map.<Integer, Object>of()
+                : getCodigosByCodigoIdsUseCase.getCodigosByCodigoIds(codigoIds).stream()
+                        .collect(Collectors.toMap(
+                                um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo::getCodigoId,
+                                c -> (Object) c, (a, b) -> a));
         return entities.stream()
-                .map(itemMapper::toDomain)
-                .collect(Collectors.toList());
+                .map(entity -> itemMapper.toDomain(entity,
+                        entity.getLegajoId() == null ? null : personas.get(entity.getLegajoId()),
+                        entity.getCodigoId() == null ? null : codigos.get(entity.getCodigoId())))
+                .toList();
     }
 }

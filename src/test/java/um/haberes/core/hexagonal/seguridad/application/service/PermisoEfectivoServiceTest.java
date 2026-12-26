@@ -17,8 +17,8 @@ import um.haberes.core.hexagonal.seguridad.domain.ports.out.RolPermisoRepository
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.RolRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioPermisoRepository;
 import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioRolRepository;
-import um.haberes.core.model.UsuarioEntity;
-import um.haberes.core.repository.JpaUsuarioRepository;
+import um.haberes.core.hexagonal.seguridad.domain.model.UsuarioSeguridad;
+import um.haberes.core.hexagonal.seguridad.domain.ports.out.UsuarioSeguridadRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +32,7 @@ class PermisoEfectivoServiceTest {
 
     private static final Long LEGAJO = 725L;
 
-    @Mock private JpaUsuarioRepository usuarioRepository;
+    @Mock private UsuarioSeguridadRepository usuarioRepository;
     @Mock private PermisoRepository permisoRepository;
     @Mock private RolRepository rolRepository;
     @Mock private RolPermisoRepository rolPermisoRepository;
@@ -61,7 +61,7 @@ class PermisoEfectivoServiceTest {
     @Test
     void administradorRecibeTodasLasClaves() {
         when(usuarioRepository.findByLegajoId(LEGAJO)).thenReturn(Optional.of(
-                UsuarioEntity.builder().legajoId(LEGAJO).administrador((byte) 1).build()));
+                new UsuarioSeguridad(LEGAJO, true)));
         catalogo();
         when(usuarioRolRepository.findAllByLegajoId(LEGAJO)).thenReturn(List.of());
         when(usuarioPermisoRepository.findAllByLegajoId(LEGAJO)).thenReturn(List.of());
@@ -79,7 +79,7 @@ class PermisoEfectivoServiceTest {
     @Test
     void unOverrideNoPuedeRevocarleUnaClaveAlAdministrador() {
         when(usuarioRepository.findByLegajoId(LEGAJO)).thenReturn(Optional.of(
-                UsuarioEntity.builder().legajoId(LEGAJO).administrador((byte) 1).build()));
+                new UsuarioSeguridad(LEGAJO, true)));
         catalogo();
         when(usuarioRolRepository.findAllByLegajoId(LEGAJO)).thenReturn(List.of());
         when(usuarioPermisoRepository.findAllByLegajoId(LEGAJO)).thenReturn(List.of(
@@ -97,7 +97,7 @@ class PermisoEfectivoServiceTest {
     @Test
     void heredaDelRolYAplicaOverrides() {
         when(usuarioRepository.findByLegajoId(LEGAJO)).thenReturn(Optional.of(
-                UsuarioEntity.builder().legajoId(LEGAJO).administrador((byte) 0).build()));
+                new UsuarioSeguridad(LEGAJO, false)));
         catalogo();
         when(usuarioRolRepository.findAllByLegajoId(LEGAJO)).thenReturn(List.of(
                 UsuarioRol.builder().legajoId(LEGAJO).rolId(20L).build()));
@@ -118,7 +118,7 @@ class PermisoEfectivoServiceTest {
         Rol inactivo = Rol.builder().rolId(30L).nombre("INACTIVO").aplicacion("HABERES")
                 .activo((byte) 0).build();
         when(usuarioRepository.findByLegajoId(LEGAJO)).thenReturn(Optional.of(
-                UsuarioEntity.builder().legajoId(LEGAJO).administrador((byte) 0).build()));
+                new UsuarioSeguridad(LEGAJO, false)));
         when(permisoRepository.findAllByAplicacionAndActivo("HABERES", (byte) 1))
                 .thenReturn(List.of(permisoNovedades));
         when(rolRepository.findAllByAplicacion("HABERES")).thenReturn(List.of(inactivo));

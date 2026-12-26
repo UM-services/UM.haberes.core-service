@@ -3,6 +3,7 @@ package um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,17 +21,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import um.haberes.core.hexagonal.liquidaciones.acreditacion_pago.application.exception.AcreditacionPagoException;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion_pago.application.service.AcreditacionPagoService;
-import um.haberes.core.hexagonal.liquidaciones.acreditacion_pago.domain.model.AcreditacionPago;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.application.exception.ArchivoAcreditacionException;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.AcreditacionPagoView;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.ArchivoAcreditacionJob;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.BancoArchivoAcreditacion;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.EstadoArchivoAcreditacionJob;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.model.OrdenPagoAcreditacion;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionPagoArchivoGateway;
 import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.ArchivoAcreditacionJobRepository;
-import um.haberes.core.model.internal.OrdenPagoRequest;
-import um.haberes.core.service.facade.OrdenPagoService;
+import um.haberes.core.hexagonal.liquidaciones.archivoacreditacion.domain.ports.out.AcreditacionBancariaGateway;
 
 @ExtendWith(MockitoExtension.class)
 class OrdenPagoAcreditacionServiceTest {
@@ -41,10 +40,10 @@ class OrdenPagoAcreditacionServiceTest {
     private ArchivoAcreditacionJobRepository repository;
 
     @Mock
-    private AcreditacionPagoService acreditacionPagoService;
+    private AcreditacionPagoArchivoGateway acreditacionPagoGateway;
 
     @Mock
-    private OrdenPagoService ordenPagoService;
+    private AcreditacionBancariaGateway acreditacionCrossSlice;
 
     @InjectMocks
     private OrdenPagoAcreditacionService service;
@@ -64,18 +63,18 @@ class OrdenPagoAcreditacionServiceTest {
                 .thenReturn(Optional.of(santander));
         when(repository.findUltimoCompletadoCompleto(2026, 11, FECHA, BancoArchivoAcreditacion.OTROS_BANCOS))
                 .thenReturn(Optional.of(otros));
-        AcreditacionPago pago = pago();
-        when(acreditacionPagoService.findByUnique(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)))
-                .thenReturn(pago);
-        when(ordenPagoService.generateOrdenPago(any())).thenReturn(true);
+        AcreditacionPagoView pago = pago();
+        when(acreditacionPagoGateway.porUnique(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)))
+                .thenReturn(Optional.of(pago));
 
         OrdenPagoAcreditacion resultado = service.generar(2026, 11, FECHA, false);
 
-        ArgumentCaptor<OrdenPagoRequest> request = ArgumentCaptor.forClass(OrdenPagoRequest.class);
-        verify(ordenPagoService).generateOrdenPago(request.capture());
-        assertThat(request.getValue().getTotalSantander()).isEqualByComparingTo("1000.00");
-        assertThat(request.getValue().getTotalOtrosBancos()).isEqualByComparingTo("250.50");
-        assertThat(request.getValue().getPrefijo()).isEqualTo(15);
+        ArgumentCaptor<BigDecimal> totalSantander = ArgumentCaptor.forClass(BigDecimal.class);
+        ArgumentCaptor<BigDecimal> totalOtros = ArgumentCaptor.forClass(BigDecimal.class);
+        verify(acreditacionCrossSlice).generarOrdenPago(eq(2026), eq(11), any(), totalSantander.capture(),
+                totalOtros.capture(), eq(false), eq(15));
+        assertThat(totalSantander.getValue()).isEqualByComparingTo("1000.00");
+        assertThat(totalOtros.getValue()).isEqualByComparingTo("250.50");
         assertThat(resultado.existe()).isTrue();
         assertThat(resultado.numeroComprobante()).isEqualTo(9L);
     }
@@ -100,10 +99,9 @@ class OrdenPagoAcreditacionServiceTest {
                 .thenReturn(Optional.of(santander));
         when(repository.findUltimoCompletadoCompleto(2026, 11, FECHA, BancoArchivoAcreditacion.OTROS_BANCOS))
                 .thenReturn(Optional.empty());
-        when(acreditacionPagoService.findByUnique(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)))
-                .thenThrow(new AcreditacionPagoException(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)))
-                .thenReturn(pago());
-        when(ordenPagoService.generateOrdenPago(any())).thenReturn(true);
+        when(acreditacionPagoGateway.porUnique(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(pago()));
 
         assertThat(service.generar(2026, 11, FECHA, true).existe()).isTrue();
     }
@@ -114,8 +112,8 @@ class OrdenPagoAcreditacionServiceTest {
                 .thenReturn(Optional.of(job("job-s", BancoArchivoAcreditacion.SANTANDER, BigDecimal.TEN)));
         when(repository.findUltimoCompletadoCompleto(2026, 11, FECHA, BancoArchivoAcreditacion.OTROS_BANCOS))
                 .thenReturn(Optional.empty());
-        when(acreditacionPagoService.findByUnique(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)))
-                .thenThrow(new AcreditacionPagoException(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)));
+        when(acreditacionPagoGateway.porUnique(2026, 11, FECHA.atStartOfDay().atOffset(ZoneOffset.UTC)))
+                .thenReturn(Optional.empty());
 
         OrdenPagoAcreditacion estado = service.estado(2026, 11, FECHA);
 
@@ -139,8 +137,8 @@ class OrdenPagoAcreditacionServiceTest {
                 .build();
     }
 
-    private static AcreditacionPago pago() {
-        return AcreditacionPago.builder()
+    private static AcreditacionPagoView pago() {
+        return AcreditacionPagoView.builder()
                 .acreditacionPagoId(7L)
                 .anho(2026)
                 .mes(11)

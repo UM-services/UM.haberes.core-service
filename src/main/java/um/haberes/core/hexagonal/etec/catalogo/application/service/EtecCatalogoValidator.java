@@ -2,7 +2,6 @@ package um.haberes.core.hexagonal.etec.catalogo.application.service;
 
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -10,9 +9,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
-import um.haberes.core.hexagonal.etec.liquidacion.application.service.EtecLiquidacionCalculator;
-import um.haberes.core.hexagonal.liquidaciones.codigo.application.service.CodigoService;
-import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
+import um.haberes.core.hexagonal.etec.catalogo.domain.ports.out.EtecCatalogoCodigosGateway;
 
 /**
  * Verifica al arrancar que el catálogo global tenga los códigos ETEC. Las migraciones por SQL
@@ -24,27 +21,27 @@ import um.haberes.core.hexagonal.liquidaciones.codigo.domain.model.Codigo;
 @Slf4j
 public class EtecCatalogoValidator implements ApplicationRunner {
 
-    private final CodigoService codigoService;
+    private static final List<Integer> CODIGOS_ETEC = List.of(984, 985, 986, 987, 988, 989, 990);
+
+    private final EtecCatalogoCodigosGateway codigosGateway;
 
     private final boolean estricto;
 
-    public EtecCatalogoValidator(CodigoService codigoService,
+    public EtecCatalogoValidator(EtecCatalogoCodigosGateway codigosGateway,
                                  @Value("${haberes.etec.catalogo-estricto:false}") boolean estricto) {
-        this.codigoService = codigoService;
+        this.codigosGateway = codigosGateway;
         this.estricto = estricto;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         try {
-            Set<Integer> presentes = codigoService.findAll().stream()
-                    .map(Codigo::getCodigoId)
-                    .collect(Collectors.toSet());
-            List<Integer> faltantes = EtecLiquidacionCalculator.CODIGOS_ETEC.stream()
+            Set<Integer> presentes = codigosGateway.codigoIds();
+            List<Integer> faltantes = CODIGOS_ETEC.stream()
                     .filter(codigoId -> !presentes.contains(codigoId))
                     .toList();
             if (faltantes.isEmpty()) {
-                log.info("Catálogo ETEC completo: {}", EtecLiquidacionCalculator.CODIGOS_ETEC);
+                log.info("Catálogo ETEC completo: {}", CODIGOS_ETEC);
                 return;
             }
             String mensaje = "Catálogo ETEC incompleto: faltan los códigos " + faltantes

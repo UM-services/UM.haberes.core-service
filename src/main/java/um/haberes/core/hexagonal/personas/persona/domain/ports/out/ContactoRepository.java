@@ -7,7 +7,7 @@ import um.haberes.core.hexagonal.personas.persona.domain.model.ContactoMail;
 
 public interface ContactoRepository {
 
-    Optional<ContactoMail> findByLegajoId(Long legajoId);
+    Optional<ContactoMail> findMailByLegajoId(Long legajoId);
 
     void saveAll(List<ContactoMail> contactos);
 }
